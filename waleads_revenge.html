@@ -171,14 +171,15 @@
 
   <script>
     // ============== AUDIO ==============
+    // Using relative paths so it works on GitHub Pages
     const AUDIO = {
-      bgm: new Audio("https://github.com/mixerwap-maker/waleadbrowsergame/raw/refs/heads/main/savedillimore.ogg"),
-      reinforce: new Audio("https://github.com/mixerwap-maker/waleadbrowsergame/raw/refs/heads/main/reinforcements.ogg"),
+      bgm: new Audio("02_savedillimore.ogg"),
+      reinforce: new Audio("03_reinforcements.ogg"),
       shouts: [
-        { url: "https://github.com/mixerwap-maker/waleadbrowsergame/raw/refs/heads/main/fucelld1.ogg", text: "Fuck Celldweller!" },
-        { url: "https://github.com/mixerwap-maker/waleadbrowsergame/raw/refs/heads/main/dillimorehistory.ogg", text: "Dillimore is history!" },
-        { url: "https://github.com/mixerwap-maker/waleadbrowsergame/raw/refs/heads/main/celldgoingdown.ogg", text: "Celldweller is going down!" },
-        { url: "https://github.com/mixerwap-maker/waleadbrowsergame/raw/refs/heads/main/celldyoureacow.ogg", text: "Celldweller, you're a cow!" }
+        { url: "02_fu_celldweller.wav", text: "Fuck Celldweller!" },
+        { url: "01_dillimorehistory.ogg", text: "Dillimore is history!" },
+        { url: "00_celldgoingdown.ogg", text: "Celldweller is going down!" },
+        { url: "07_celldyoureacow.wav", text: "Celldweller, you're a cow!" }
       ]
     };
     AUDIO.bgm.loop = true;
