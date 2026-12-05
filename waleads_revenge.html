@@ -162,13 +162,13 @@
         <h1>WALEAD'S REVENGE</h1>
         <p style="opacity:0.7; margin-bottom:14px;">A top-down survival game</p>
         <p style="margin-bottom:12px;">
-          WALEAD99 got insanely furious after all the jokes about him that he decided to unleash a swarm of RCs to destroy Dillimore!
+          WALEAD99 got insanely furious after hearing all the jokes about him that he decided to unleash a swarm of RCs to destroy Dillimore!
         </p>
         <p style="color:#b8c8b0; font-size:0.95rem; margin-bottom:20px;">
           <strong>Controls</strong><br>
           Move: WASD or Arrow Keys<br>
           Shoot: Space or Left Click<br>
-          Protect the base in Phase 1, then survive Walead’s napalm in Phase 2.
+          Protect the base in Phase 1, then survive Walead’s napalm bombs in Phase 2. Alexmercer and Gamergejgo will airdrop supply!
         </p>
         <button class="btn" id="title-start-btn">Start</button>
       </div>
@@ -206,9 +206,9 @@
       reinforce:  new Audio("03_reinforcements.ogg"),
 
       shouts: [
-        { url: "02_fu_celldweller.wav",     text: "Fuck Celldweller!" },
+        { url: "02_fu_celldweller.wav",     text: "Fuck you Celldweller!" },
         { url: "01_dillimorehistory.ogg",   text: "Dillimore is history!" },
-        { url: "00_celldgoingdown.ogg",     text: "Celldweller is going down!" },
+        { url: "00_celldgoingdown.ogg",     text: "I had enough, you are going down!" },
         { url: "07_celldyoureacow.wav",     text: "Celldweller, you're a cow!" },
         { url: "thisis4mygirls.wav",     text: "This is for my girls!" },
         { url: "f1baby.wav",             text: "F1, baby!" }
@@ -343,7 +343,7 @@
       playerHp: 100,
       maxPlayerHp: 100,
       ammo: 60,
-      maxAmmo: 99,
+      maxAmmo: 70,
       keys: {},
       player: { x: W / 2, y: H * 0.62, w: 28, h: 28, speed: 4.2 },
       rcs: [],
@@ -357,9 +357,9 @@
       packSize: 0,
       packAlive: 0,
       nextPackTimer: 0,
-      defendTime: 240,         // 4 minutes
-      bossTime: 180,           // 3 minutes
-      timeLeft: 240,
+      defendTime: 150,         // 4 minutes
+      bossTime: 120,           // 3 minutes
+      timeLeft: 150,
       shoutTimer: 0,
       lastTime: 0,
       shootCooldown: 0,
@@ -545,9 +545,9 @@
 
       // Airdrop logic
       state.airdropCooldown -= dt;
-      if (state.ammo <= 30 && state.airdropCooldown <= 0 && state.planes.length === 0) {
+      if (state.ammo <= 50 && state.airdropCooldown <= 0 && state.planes.length === 0) {
         spawnPlane();
-        state.airdropCooldown = rand(5, 9);
+        state.airdropCooldown = rand(3, 5);
       }
 
       // Planes
@@ -560,7 +560,7 @@
             x: pl.x,
             y: pl.y + 20,
             vy: 1.8,
-            ammo: randInt(30, 45)
+            ammo: randInt(15, 35)
           });
         }
         if (pl.x < -100 || pl.x > W + 100) state.planes.splice(i, 1);
