@@ -157,7 +157,7 @@
       <div id="phase-label">PHASE 1 — DEFEND DILLIMORE</div>
       <div id="drop-hint"></div>
       <div id="big-msg"></div>
-      <div id="translation-banner"><span class="tag">Walead99:</span> <span id="translation-text"></span></div>
+      <div id="translation-banner"><span class="tag">Taunt:</span> <span id="translation-text"></span></div>
 
       <!-- TITLE SCREEN (now holds story + controls) -->
       <div class="overlay" id="title-screen">
@@ -214,6 +214,9 @@
         { url: "07_celldyoureacow.wav",     text: "Celldweller, you're a cow!" },
         { url: "thisis4mygirls.wav",     text: "This is for my girls!" },
         { url: "f1baby.wav",             text: "F1, baby!" }
+                { url: "mags_karate.wav",             text: "I've got a black belt in karate!" }
+            { url: "mags_moron.wav",             text: "MORON!" }
+            { url: "iloveallgirls.wav",             text: "I love all girls!" }
       ]
     };
 
@@ -335,8 +338,8 @@
     const W = canvas.width;
     const H = canvas.height;
     const BASE_MAX_HP = 150;
-    const MAGS_HP = 40;   // hits needed to kill Mags
-    const MAGS_DMG = 5;   // damage of one Mags pellet
+    const MAGS_HP = 30;   // hits needed to kill Mags
+    const MAGS_DMG = 6;   // damage of one Mags pellet
     const BASE_LINE = H - 116;      // front edge of the Dillimore townhouses
     const GROUND_Y = BASE_LINE - 34; // lowest point Celldweller / napalm can reach
 
@@ -345,11 +348,11 @@
       score: 0,
       baseHp: BASE_MAX_HP,
       playerHp: 100,
-      maxPlayerHp: 100,
+      maxPlayerHp: 150,
       ammo: 60,
       maxAmmo: 150,
       keys: {},
-      player: { x: W / 2, y: H * 0.62, w: 28, h: 28, speed: 4.2 },
+      player: { x: W / 2, y: H * 0.62, w: 28, h: 28, speed: 4.6 },
       rcs: [],
       bullets: [],
       particles: [],
@@ -566,7 +569,7 @@
             x: pl.x,
             y: pl.y + 20,
             vy: 1.8,
-            ammo: randInt(30, 45)
+            ammo: randInt(40, 65)
           });
         }
         if (pl.x < -100 || pl.x > W + 100) state.planes.splice(i, 1);
@@ -755,7 +758,7 @@
       state.phase = "defend";
       state.score = 0;
       state.baseHp = BASE_MAX_HP;
-      state.playerHp = 100;
+      state.playerHp = 150;
       state.ammo = 60;
       state.timeLeft = 180;
       state.rcs = [];
@@ -786,7 +789,7 @@
     function startBossPhase() {
       state.phase = "boss";
       state.timeLeft = 150;
-      state.playerHp = 100;
+      state.playerHp = 150;
       state.rcs = [];
       state.planes = [];
       state.airdrops = [];
