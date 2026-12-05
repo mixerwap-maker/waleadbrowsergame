@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Walead's Revenge</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: #0d120c;
+      color: #e8e4d9;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    #game-wrapper {
+      position: relative;
+      width: 960px;
+      max-width: 98vw;
+      background: #1a2418;
+      border: 4px solid #3a5234;
+      border-radius: 10px;
+      box-shadow: 0 0 40px rgba(0,0,0,0.8);
+      overflow: hidden;
+    }
+    #hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 18px;
+      background: #121a10;
+      border-bottom: 2px solid #2e402a;
+      font-size: 0.95rem;
+      font-weight: 600;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .hud-item { display: flex; align-items: center; gap: 6px; }
+    .hud-value { color: #ffcf40; font-variant-numeric: tabular-nums; min-width: 2.2em; }
+    #timer-display { color: #7ee868; }
+    #timer-display.warning { color: #ff5959; animation: pulse 0.7s infinite alternate; }
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+
+    #canvas-container {
+      position: relative;
+      width: 100%;
+      height: 560px;
+      background: #1e2e1a;
+    }
+    canvas { display: block; width: 100%; height: 100%; background: #1e2e1a; }
+
+    /* Start / overlay screens */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(8,12,7,0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 30px;
+      z-index: 20;
+    }
+    .overlay h1 {
+      font-size: 2.6rem;
+      color: #ffcf40;
+      margin-bottom: 18px;
+      text-shadow: 0 0 18px rgba(255,180,0,0.4);
+      letter-spacing: 1px;
+    }
+    .overlay p {
+      max-width: 560px;
+      line-height: 1.55;
+      font-size: 1.05rem;
+      margin-bottom: 22px;
+      color: #d8d4c8;
+    }
+    .btn {
+      background: linear-gradient(180deg, #4a7a38, #2e5526);
+      border: 2px solid #7ee868;
+      color: #fff;
+      font-size: 1.15rem;
+      font-weight: 700;
+      padding: 12px 36px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.12s, box-shadow 0.12s;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .btn:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(126,232,104,0.4); }
+    .btn:active { transform: scale(0.97); }
+
+    #translation-banner {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(12,16,10,0.9);
+      border: 2px solid #ffcf40;
+      color: #fff;
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      max-width: 90%;
+      display: none;
+      z-index: 15;
+      pointer-events: none;
+    }
+    #translation-banner .tag { color: #ffcf40; font-weight: 700; margin-right: 6px; }
+
+    #phase-label {
+      position: absolute;
+      top: 52px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.85rem;
+      color: #a8c8a0;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .controls-hint {
+      margin-top: 16px;
+      font-size: 0.85rem;
+      color: #8a9880;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <div id="hud">
+      <div class="hud-item">Score: <span class="hud-value" id="score-display">0</span></div>
+      <div class="hud-item">Base HP: <span class="hud-value" id="base-hp-display">100</span></div>
+      <div class="hud-item">Player HP: <span class="hud-value" id="player-hp-display">—</span></div>
+      <div class="hud-item">Ammo: <span class="hud-value" id="ammo-display">30</span></div>
+      <div class="hud-item">Time: <span class="hud-value" id="timer-display">4:00</span></div>
+    </div>
+
+    <div id="canvas-container">
+      <canvas id="gameCanvas" width="960" height="560"></canvas>
+      <div id="phase-label">PHASE 1 — DEFEND DILLIMORE</div>
+      <div id="translation-banner"><span class="tag">Walead99:</span> <span id="translation-text"></span></div>
+
+      <!-- TITLE SCREEN -->
+      <div class="overlay" id="title-screen">
+        <h1>WALEAD'S REVENGE</h1>
+        <p style="opacity:0.7; margin-bottom:28px;">A top-down survival game</p>
+        <button class="btn" id="title-start-btn">Start</button>
+      </div>
+
+      <!-- INTRODUCTION SCREEN -->
+      <div class="overlay" id="intro-screen" style="display:none;">
+        <h1>THE STORY</h1>
+        <p>
+          WALEAD99 got insanely furious after all the jokes about him that he decided to unleash a swarm of RCs to destroy Dillimore!
+        </p>
+        <p style="margin-top:12px; color:#b8c8b0; font-size:0.95rem;">
+          <strong>Controls</strong><br>
+          Move: WASD or Arrow Keys<br>
+          Shoot: Space or Left Click<br>
+          Protect the base in Phase 1, then survive Walead’s napalm in Phase 2.
+        </p>
+        <button class="btn" id="intro-start-btn" style="margin-top:20px;">Start Game</button>
+      </div>
+
+      <!-- GAME OVER / WIN -->
+      <div class="overlay" id="end-screen" style="display:none;">
+        <h1 id="end-title">GAME OVER</h1>
+        <p id="end-message"></p>
+        <p>Final Score: <strong id="final-score">0</strong></p>
+        <button class="btn" id="restart-btn">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============== AUDIO ==============
+    // All paths are relative so they work on GitHub Pages
+    const AUDIO = {
+      // Intro screen – both play together
+      introVoice: new Audio("02_savedillimore.ogg"),   // original voiceover
+      introMusic: new Audio("celldintro.mp3"),         // new intro mix
+
+      // In-game
+      bgm:        new Audio("waleadrevengebgmusic.mp3"),
+      shoot:      new Audio("celldshoot.mp3"),
+      napalm:     new Audio("napalmdrop.mp3"),
+      plane:      new Audio("stuntplane.mp3"),
+      reinforce:  new Audio("03_reinforcements.ogg"),
+
+      shouts: [
+        { url: "02_fu_celldweller.wav",     text: "Fuck Celldweller!" },
+        { url: "01_dillimorehistory.ogg",   text: "Dillimore is history!" },
+        { url: "00_celldgoingdown.ogg",     text: "Celldweller is going down!" },
+        { url: "07_celldyoureacow.wav",     text: "Celldweller, you're a cow!" }
+      ]
+    };
+
+    // Volume & loop settings
+    AUDIO.introVoice.loop = false;
+    AUDIO.introVoice.volume = 0.75;
+    AUDIO.introMusic.loop = false;
+    AUDIO.introMusic.volume = 0.55;
+
+    AUDIO.bgm.loop = true;
+    AUDIO.bgm.volume = 0.4;
+
+    AUDIO.shoot.volume = 0.55;
+    AUDIO.napalm.volume = 0.7;
+    AUDIO.plane.volume = 0.6;
+    AUDIO.reinforce.volume = 0.7;
+
+    // Preload shouts
+    const shoutAudios = AUDIO.shouts.map(s => {
+      const a = new Audio(s.url);
+      a.volume = 0.85;
+      return { audio: a, text: s.text };
+    });
+
+    // Helper: play a sound from start (safe)
+    function playSound(audio, restart = true) {
+      try {
+        if (restart) audio.currentTime = 0;
+        audio.play();
+      } catch (e) {}
+    }
+
+    // ============== CANVAS & STATE ==============
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width;
+    const H = canvas.height;
+
+    const state = {
+      phase: "start",          // start | defend | boss | won | lost
+      score: 0,
+      baseHp: 100,
+      playerHp: 100,
+      maxPlayerHp: 100,
+      ammo: 30,
+      maxAmmo: 40,
+      keys: {},
+      player: { x: W / 2, y: H * 0.62, w: 28, h: 28, speed: 4.2 },
+      rcs: [],
+      bullets: [],
+      particles: [],
+      explosions: [],
+      airdrops: [],
+      planes: [],
+      bombs: [],
+      heli: null,
+      packSize: 0,
+      packAlive: 0,
+      nextPackTimer: 0,
+      defendTime: 240,         // 4 minutes
+      bossTime: 180,           // 3 minutes
+      timeLeft: 240,
+      shoutTimer: 0,
+      lastTime: 0,
+      shootCooldown: 0,
+      airdropCooldown: 8,
+      middleY: H * 0.48
+    };
+
+    // ============== HELPERS ==============
+    function rand(min, max) { return Math.random() * (max - min) + min; }
+    function randInt(min, max) { return Math.floor(rand(min, max + 1)); }
+    function dist(a, b) {
+      const dx = a.x - b.x, dy = a.y - b.y;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+        if (typeof r === "number") r = { tl: r, tr: r, br: r, bl: r };
+        this.beginPath();
+        this.moveTo(x + r.tl, y);
+        this.lineTo(x + w - r.tr, y);
+        this.quadraticCurveTo(x + w, y, x + w, y + r.tr);
+        this.lineTo(x + w, y + h - r.br);
+        this.quadraticCurveTo(x + w, y + h, x + w - r.br, y + h);
+        this.lineTo(x + r.bl, y + h);
+        this.quadraticCurveTo(x, y + h, x, y + h - r.bl);
+        this.lineTo(x, y + r.tl);
+        this.quadraticCurveTo(x, y, x + r.tl, y);
+        this.closePath();
+        return this;
+      };
+    }
+
+    // ============== SPAWNERS ==============
+    function spawnPack() {
+      const n = randInt(3, 8);
+      state.packSize = n;
+      state.packAlive = n;
+      for (let i = 0; i < n; i++) {
+        state.rcs.push({
+          x: rand(40, W - 40),
+          y: -30 - i * 28,
+          w: 26,
+          h: 34,
+          speed: rand(1.6, 2.8),
+          hp: 1,
+          color: `hsl(${rand(0, 40)}, 80%, ${rand(45, 60)}%)`
+        });
+      }
+    }
+
+    function spawnPlane() {
+      const who = Math.random() < 0.5 ? "alexmercerfrey" : "gamergejgo";
+      const fromLeft = Math.random() < 0.5;
+      state.planes.push({
+        x: fromLeft ? -80 : W + 80,
+        y: rand(40, 120),
+        vx: fromLeft ? 2.8 : -2.8,
+        who,
+        dropped: false,
+        dropX: rand(W * 0.25, W * 0.75)
+      });
+      playSound(AUDIO.plane);
+      playSound(AUDIO.reinforce);
+    }
+
+    function spawnBomb(x) {
+      state.bombs.push({
+        x,
+        y: -20,
+        radius: 0,
+        maxRadius: rand(70, 110),
+        speed: rand(3.2, 4.5),
+        exploded: false,
+        life: 0
+      });
+      playSound(AUDIO.napalm);
+    }
+
+    // ============== INPUT ==============
+    window.addEventListener("keydown", e => {
+      state.keys[e.code] = true;
+      if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+    });
+    window.addEventListener("keyup", e => { state.keys[e.code] = false; });
+    canvas.addEventListener("mousedown", () => { if (state.phase === "defend" || state.phase === "boss") shoot(); });
+
+    function shoot() {
+      if (state.shootCooldown > 0 || state.ammo <= 0) return;
+      if (state.phase !== "defend" && state.phase !== "boss") return;
+      state.ammo--;
+      state.shootCooldown = 0.18;
+      const p = state.player;
+      state.bullets.push({
+        x: p.x,
+        y: p.y - p.h / 2,
+        vy: -9,
+        r: 4
+      });
+      playSound(AUDIO.shoot);
+    }
+
+    // ============== UPDATE ==============
+    function update(dt) {
+      if (state.phase !== "defend" && state.phase !== "boss") return;
+
+      // Player movement
+      let dx = 0, dy = 0;
+      if (state.keys["KeyA"] || state.keys["ArrowLeft"])  dx -= 1;
+      if (state.keys["KeyD"] || state.keys["ArrowRight"]) dx += 1;
+      if (state.keys["KeyW"] || state.keys["ArrowUp"])    dy -= 1;
+      if (state.keys["KeyS"] || state.keys["ArrowDown"])  dy += 1;
+      if (dx || dy) {
+        const len = Math.sqrt(dx * dx + dy * dy);
+        dx /= len; dy /= len;
+        state.player.x = clamp(state.player.x + dx * state.player.speed, 20, W - 20);
+        let newY = state.player.y + dy * state.player.speed;
+        if (state.phase === "defend") {
+          // cannot go above middle of map
+          newY = clamp(newY, state.middleY, H - 40);
+        } else {
+          newY = clamp(newY, 30, H - 40);
+        }
+        state.player.y = newY;
+      }
+
+      // Shooting
+      if (state.keys["Space"]) shoot();
+      if (state.shootCooldown > 0) state.shootCooldown -= dt;
+
+      // Timer
+      state.timeLeft -= dt;
+      if (state.timeLeft < 0) state.timeLeft = 0;
+
+      if (state.phase === "defend") {
+        updateDefend(dt);
+        if (state.timeLeft <= 0 && state.baseHp > 0) {
+          startBossPhase();
+        }
+      } else if (state.phase === "boss") {
+        updateBoss(dt);
+        if (state.timeLeft <= 0 && state.playerHp > 0) {
+          winGame();
+        }
+      }
+
+      // Common systems
+      updateBullets(dt);
+      updateParticles(dt);
+      updateExplosions(dt);
+      updateHUD();
+    }
+
+    function updateDefend(dt) {
+      // RCs
+      for (let i = state.rcs.length - 1; i >= 0; i--) {
+        const rc = state.rcs[i];
+        rc.y += rc.speed;
+        // hit base
+        if (rc.y + rc.h / 2 > H - 30) {
+          const dmg = randInt(1, 5);
+          state.baseHp = Math.max(0, state.baseHp - dmg);
+          state.score = Math.max(0, state.score - 10);
+          spawnExplosion(rc.x, H - 30, 40);
+          state.rcs.splice(i, 1);
+          state.packAlive--;
+          if (state.baseHp <= 0) { loseGame("Dillimore has been destroyed!"); return; }
+          continue;
+        }
+      }
+
+      // Pack management
+      if (state.packAlive <= 0 && state.rcs.length === 0) {
+        state.nextPackTimer -= dt;
+        if (state.nextPackTimer <= 0) {
+          spawnPack();
+          state.nextPackTimer = rand(1.2, 2.4);
+        }
+      }
+
+      // Airdrop logic
+      state.airdropCooldown -= dt;
+      if (state.ammo <= 8 && state.airdropCooldown <= 0 && state.planes.length === 0) {
+        spawnPlane();
+        state.airdropCooldown = rand(12, 20);
+      }
+
+      // Planes
+      for (let i = state.planes.length - 1; i >= 0; i--) {
+        const pl = state.planes[i];
+        pl.x += pl.vx;
+        if (!pl.dropped && ((pl.vx > 0 && pl.x >= pl.dropX) || (pl.vx < 0 && pl.x <= pl.dropX))) {
+          pl.dropped = true;
+          state.airdrops.push({
+            x: pl.x,
+            y: pl.y + 20,
+            vy: 2.2,
+            ammo: randInt(12, 22)
+          });
+        }
+        if (pl.x < -100 || pl.x > W + 100) state.planes.splice(i, 1);
+      }
+
+      // Airdrops
+      for (let i = state.airdrops.length - 1; i >= 0; i--) {
+        const ad = state.airdrops[i];
+        ad.y += ad.vy;
+        if (ad.y > H - 50) {
+          // land – give ammo if player near or just auto collect
+          state.ammo = Math.min(state.maxAmmo, state.ammo + ad.ammo);
+          spawnExplosion(ad.x, ad.y, 25, "#4af");
+          state.airdrops.splice(i, 1);
+        }
+      }
+    }
+
+    function updateBoss(dt) {
+      // Helicopter movement
+      if (state.heli) {
+        state.heli.x += state.heli.vx;
+        if (state.heli.x < 80 || state.heli.x > W - 80) state.heli.vx *= -1;
+        state.heli.bombTimer -= dt;
+        if (state.heli.bombTimer <= 0) {
+          spawnBomb(state.heli.x + rand(-30, 30));
+          state.heli.bombTimer = rand(0.9, 1.6);
+        }
+      }
+
+      // Bombs
+      for (let i = state.bombs.length - 1; i >= 0; i--) {
+        const b = state.bombs[i];
+        if (!b.exploded) {
+          b.y += b.speed;
+          if (b.y >= H - 50) {
+            b.exploded = true;
+            b.life = 0.55;
+            // damage player if in radius
+            const d = dist({ x: b.x, y: H - 40 }, state.player);
+            if (d < b.maxRadius + 20) {
+              state.playerHp = Math.max(0, state.playerHp - state.maxPlayerHp / 5);
+              spawnExplosion(state.player.x, state.player.y, 50, "#f40");
+              if (state.playerHp <= 0) { loseGame("Celldweller was burned by napalm!"); return; }
+            } else {
+              spawnExplosion(b.x, H - 40, b.maxRadius * 0.9, "#f80");
+            }
+          }
+        } else {
+          b.life -= dt;
+          if (b.life <= 0) state.bombs.splice(i, 1);
+        }
+      }
+
+      // Shouts every 10 s
+      state.shoutTimer -= dt;
+      if (state.shoutTimer <= 0) {
+        state.shoutTimer = 10;
+        const s = shoutAudios[randInt(0, shoutAudios.length - 1)];
+        try { s.audio.currentTime = 0; s.audio.play(); } catch(e) {}
+        showTranslation(s.text);
+      }
+    }
+
+    function updateBullets(dt) {
+      for (let i = state.bullets.length - 1; i >= 0; i--) {
+        const b = state.bullets[i];
+        b.y += b.vy;
+        if (b.y < -10) { state.bullets.splice(i, 1); continue; }
+
+        // hit RCs
+        for (let j = state.rcs.length - 1; j >= 0; j--) {
+          const rc = state.rcs[j];
+          if (Math.abs(b.x - rc.x) < rc.w / 2 + 4 && Math.abs(b.y - rc.y) < rc.h / 2 + 4) {
+            state.bullets.splice(i, 1);
+            state.rcs.splice(j, 1);
+            state.packAlive--;
+            state.score += 10;
+            spawnExplosion(rc.x, rc.y, 28);
+            break;
+          }
+        }
+      }
+    }
+
+    function updateParticles(dt) {
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx; p.y += p.vy;
+        p.life -= dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+    }
+
+    function updateExplosions(dt) {
+      for (let i = state.explosions.length - 1; i >= 0; i--) {
+        const e = state.explosions[i];
+        e.life -= dt;
+        e.r += 60 * dt;
+        if (e.life <= 0) state.explosions.splice(i, 1);
+      }
+    }
+
+    function spawnExplosion(x, y, maxR, color = "#f80") {
+      state.explosions.push({ x, y, r: 4, maxR, life: 0.4, color });
+      for (let i = 0; i < 12; i++) {
+        const a = rand(0, Math.PI * 2);
+        const sp = rand(1, 4);
+        state.particles.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          life: rand(0.3, 0.7),
+          color
+        });
+      }
+    }
+
+    // ============== PHASE TRANSITIONS ==============
+    function startGame() {
+      // Stop intro sounds
+      try { AUDIO.introVoice.pause(); AUDIO.introVoice.currentTime = 0; } catch(e) {}
+      try { AUDIO.introMusic.pause(); AUDIO.introMusic.currentTime = 0; } catch(e) {}
+
+      state.phase = "defend";
+      state.score = 0;
+      state.baseHp = 100;
+      state.playerHp = 100;
+      state.ammo = 30;
+      state.timeLeft = 240;
+      state.rcs = [];
+      state.bullets = [];
+      state.particles = [];
+      state.explosions = [];
+      state.airdrops = [];
+      state.planes = [];
+      state.bombs = [];
+      state.heli = null;
+      state.player.x = W / 2;
+      state.player.y = H * 0.62;
+      state.nextPackTimer = 1.5;
+      state.airdropCooldown = 6;
+
+      document.getElementById("title-screen").style.display = "none";
+      document.getElementById("intro-screen").style.display = "none";
+      document.getElementById("end-screen").style.display = "none";
+      document.getElementById("phase-label").textContent = "PHASE 1 — DEFEND DILLIMORE";
+      document.getElementById("player-hp-display").textContent = "—";
+
+      // Start game background music
+      playSound(AUDIO.bgm);
+
+      spawnPack();
+    }
+
+    function startBossPhase() {
+      state.phase = "boss";
+      state.timeLeft = 180;
+      state.playerHp = 100;
+      state.rcs = [];
+      state.planes = [];
+      state.airdrops = [];
+      state.bullets = [];
+      state.shoutTimer = 3;
+      state.heli = { x: W / 2, y: 70, vx: 2.4, bombTimer: 1.2 };
+      document.getElementById("phase-label").textContent = "PHASE 2 — WALEAD99 ATTACK HELICOPTER";
+      document.getElementById("player-hp-display").textContent = "100";
+      showTranslation("Alexmercer & Gamergejgo fled! You're on your own!");
+    }
+
+    function winGame() {
+      state.phase = "won";
+      state.score += 1000;
+      document.getElementById("end-title").textContent = "VICTORY!";
+      document.getElementById("end-message").textContent = "Walead retreated! You saved Dillimore and survived the napalm storm. Ultimate survival bonus +1000!";
+      document.getElementById("final-score").textContent = state.score;
+      document.getElementById("end-screen").style.display = "flex";
+      try { AUDIO.bgm.pause(); } catch(e) {}
+    }
+
+    function loseGame(msg) {
+      state.phase = "lost";
+      document.getElementById("end-title").textContent = "GAME OVER";
+      document.getElementById("end-message").textContent = msg;
+      document.getElementById("final-score").textContent = state.score;
+      document.getElementById("end-screen").style.display = "flex";
+      try { AUDIO.bgm.pause(); } catch(e) {}
+    }
+
+    function showTranslation(text) {
+      const banner = document.getElementById("translation-banner");
+      document.getElementById("translation-text").textContent = text;
+      banner.style.display = "block";
+      clearTimeout(window._transTimeout);
+      window._transTimeout = setTimeout(() => { banner.style.display = "none"; }, 4500);
+    }
+
+    // ============== RENDER ==============
+    function draw() {
+      // Background
+      ctx.fillStyle = "#1a2a16";
+      ctx.fillRect(0, 0, W, H);
+
+      // Grid / ground texture
+      ctx.strokeStyle = "rgba(60,90,50,0.25)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < W; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+      }
+      for (let y = 0; y < H; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+
+      // Base (Dillimore)
+      ctx.fillStyle = "#2a3a24";
+      ctx.fillRect(0, H - 28, W, 28);
+      ctx.fillStyle = "#3a5a34";
+      ctx.fillRect(W / 2 - 90, H - 48, 180, 28);
+      ctx.fillStyle = "#ffcf40";
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("DILLIMORE BASE", W / 2, H - 30);
+
+      // Middle line (movement limit in phase 1)
+      if (state.phase === "defend") {
+        ctx.strokeStyle = "rgba(255,200,60,0.25)";
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath();
+        ctx.moveTo(0, state.middleY);
+        ctx.lineTo(W, state.middleY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // RCs
+      for (const rc of state.rcs) {
+        // body
+        ctx.fillStyle = rc.color;
+        ctx.fillRect(rc.x - rc.w / 2, rc.y - rc.h / 2, rc.w, rc.h);
+        // wheels
+        ctx.fillStyle = "#222";
+        ctx.fillRect(rc.x - rc.w / 2 - 2, rc.y + rc.h / 2 - 6, 8, 8);
+        ctx.fillRect(rc.x + rc.w / 2 - 6, rc.y + rc.h / 2 - 6, 8, 8);
+        // windshield
+        ctx.fillStyle = "#8cf";
+        ctx.fillRect(rc.x - 8, rc.y - rc.h / 2 + 4, 16, 10);
+      }
+
+      // Player (Celldweller)
+      const p = state.player;
+      ctx.fillStyle = "#4af";
+      ctx.beginPath();
+      ctx.roundRect(p.x - p.w / 2, p.y - p.h / 2, p.w, p.h, 6);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("CD", p.x, p.y + 4);
+
+      // Bullets
+      ctx.fillStyle = "#ff0";
+      for (const b of state.bullets) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Planes
+      for (const pl of state.planes) {
+        ctx.fillStyle = "#ccc";
+        ctx.fillRect(pl.x - 30, pl.y - 8, 60, 16);
+        ctx.fillStyle = "#888";
+        ctx.fillRect(pl.x - 40, pl.y - 2, 20, 4); // tail
+        ctx.fillStyle = "#4a8";
+        ctx.font = "10px sans-serif";
+        ctx.fillText(pl.who.slice(0, 6), pl.x, pl.y - 14);
+      }
+
+      // Airdrops
+      for (const ad of state.airdrops) {
+        ctx.fillStyle = "#4af";
+        ctx.fillRect(ad.x - 12, ad.y - 10, 24, 20);
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 10px sans-serif";
+        ctx.fillText("AMMO", ad.x, ad.y + 4);
+      }
+
+      // Helicopter
+      if (state.heli) {
+        const h = state.heli;
+        ctx.fillStyle = "#333";
+        ctx.fillRect(h.x - 35, h.y - 12, 70, 24);
+        ctx.fillStyle = "#555";
+        ctx.fillRect(h.x - 50, h.y - 4, 20, 8); // tail
+        // rotor
+        ctx.strokeStyle = "#aaa";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(h.x - 45, h.y - 18);
+        ctx.lineTo(h.x + 45, h.y - 18);
+        ctx.stroke();
+        ctx.fillStyle = "#f44";
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillText("WALEAD99", h.x, h.y + 5);
+      }
+
+      // Bombs / napalm
+      for (const b of state.bombs) {
+        if (!b.exploded) {
+          ctx.fillStyle = "#f40";
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, 8, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const alpha = b.life / 0.55;
+          ctx.fillStyle = `rgba(255,80,0,${alpha * 0.5})`;
+          ctx.beginPath();
+          ctx.arc(b.x, H - 40, b.maxRadius * (1 - alpha * 0.3), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Explosions
+      for (const e of state.explosions) {
+        const alpha = Math.max(0, e.life / 0.4);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = e.color || "#ff8800";
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // Particles
+      for (const p of state.particles) {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    function updateHUD() {
+      document.getElementById("score-display").textContent = state.score;
+      document.getElementById("base-hp-display").textContent = state.baseHp;
+      document.getElementById("ammo-display").textContent = state.ammo;
+      if (state.phase === "boss") {
+        document.getElementById("player-hp-display").textContent = Math.ceil(state.playerHp);
+      }
+      const t = Math.ceil(state.timeLeft);
+      const m = Math.floor(t / 60);
+      const s = t % 60;
+      const timerEl = document.getElementById("timer-display");
+      timerEl.textContent = `${m}:${s.toString().padStart(2, "0")}`;
+      timerEl.classList.toggle("warning", t <= 30);
+    }
+
+    // ============== MAIN LOOP ==============
+    function loop(ts) {
+      const dt = Math.min(0.05, (ts - state.lastTime) / 1000 || 0.016);
+      state.lastTime = ts;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    // ============== UI BUTTONS ==============
+    // Title screen → Introduction
+    document.getElementById("title-start-btn").addEventListener("click", () => {
+      document.getElementById("title-screen").style.display = "none";
+      document.getElementById("intro-screen").style.display = "flex";
+      // Play both intro voiceover + intro music together
+      playSound(AUDIO.introVoice);
+      playSound(AUDIO.introMusic);
+    });
+
+    // Introduction → actual game
+    document.getElementById("intro-start-btn").addEventListener("click", () => {
+      startGame();
+    });
+
+    // Restart
+    document.getElementById("restart-btn").addEventListener("click", () => {
+      document.getElementById("end-screen").style.display = "none";
+      startGame();
+    });
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
