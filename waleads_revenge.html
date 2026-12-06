@@ -338,7 +338,7 @@
     const W = canvas.width;
     const H = canvas.height;
     const BASE_MAX_HP = 99;
-    const MAGS_HP = 20;   // hits needed to kill Mags
+    const MAGS_HP = 25;   // hits needed to kill Mags
     const MAGS_DMG = 6;   // damage of one Mags pellet
     const BASE_LINE = H - 116;      // front edge of the Dillimore townhouses
     const GROUND_Y = BASE_LINE - 34; // lowest point Celldweller / napalm can reach
@@ -441,7 +441,7 @@
         x,
         y: -20,
         radius: 0,
-        maxRadius: rand(70, 110),
+        maxRadius: rand(95, 140),
         speed: rand(3.2, 4.5),
         exploded: false,
         life: 0
