@@ -333,7 +333,7 @@
     const H = canvas.height;
     const BASE_MAX_HP = 110;
     const BASE_PLAYER_HP = 150;
-    const MAGS_HP = 25;
+    const MAGS_HP = 35;
     const MAGS_DMG = 6;
     const BASE_LINE = H - 116;
     const GROUND_Y = BASE_LINE - 34;
@@ -501,8 +501,8 @@
         x,
         y: -20,
         radius: 0,
-        maxRadius: rand(115, 155),
-        speed: rand(3.6, 4.7),
+        maxRadius: rand(125, 170),
+        speed: rand(3.8, 4.9),
         exploded: false,
         life: 0
       });
@@ -716,7 +716,7 @@
         state.heli.bombTimer -= dt;
         if (state.heli.bombTimer <= 0) {
           spawnBomb(state.heli.x + rand(-30, 30));
-          state.heli.bombTimer = rand(0.9, 1.6);
+          state.heli.bombTimer = rand(0.7, 1.3);
         }
       }
 
@@ -733,7 +733,7 @@
           if (Math.hypot(b.x - state.player.x, b.y - state.player.y) < 22) {
             b.exploded = true;
             b.explodeY = b.y;
-            b.explodeRadius = b.maxRadius * 0.55;
+            b.explodeRadius = b.maxRadius * 0.65;
             b.life = 0.35;
             spawnExplosion(b.x, b.y, b.explodeRadius, "#ff6a00");
             damagePlayer(BASE_PLAYER_HP / 10, "Celldweller was hit directly by falling napalm!", "#f60");
