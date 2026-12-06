@@ -536,7 +536,7 @@
     function update(dt) {
       if (state.phase !== "defend" && state.phase !== "boss") return;
 
-      // Player movement
+      // Player movement (restricted to lower half of the map in both phases)
       let dx = 0, dy = 0;
       if (state.keys["KeyA"] || state.keys["ArrowLeft"])  dx -= 1;
       if (state.keys["KeyD"] || state.keys["ArrowRight"]) dx += 1;
@@ -546,12 +546,7 @@
         const len = Math.sqrt(dx * dx + dy * dy);
         dx /= len; dy /= len;
         state.player.x = clamp(state.player.x + dx * state.player.speed, 20, W - 20);
-        let newY = state.player.y + dy * state.player.speed;
-        if (state.phase === "defend") {
-          newY = clamp(newY, state.middleY, GROUND_Y);
-        } else {
-          newY = clamp(newY, 30, GROUND_Y);
-        }
+        const newY = clamp(state.player.y + dy * state.player.speed, state.middleY, GROUND_Y);
         state.player.y = newY;
       }
 
@@ -728,13 +723,28 @@
       updateMags(dt);
       if (state.phase !== "boss") return;
 
-      // Bombs
+      // Bombs (explode on direct contact with player OR upon hitting GROUND_Y)
       for (let i = state.bombs.length - 1; i >= 0; i--) {
         const b = state.bombs[i];
         if (!b.exploded) {
           b.y += b.speed;
+
+          // Direct mid-air contact with player -> explodes immediately for reduced damage (15 vs 30 ground blast)
+          if (Math.hypot(b.x - state.player.x, b.y - state.player.y) < 22) {
+            b.exploded = true;
+            b.explodeY = b.y;
+            b.explodeRadius = b.maxRadius * 0.55;
+            b.life = 0.35;
+            spawnExplosion(b.x, b.y, b.explodeRadius, "#ff6a00");
+            damagePlayer(BASE_PLAYER_HP / 10, "Celldweller was hit directly by falling napalm!", "#f60");
+            if (state.phase !== "boss") return;
+            continue;
+          }
+
           if (b.y >= GROUND_Y) {
             b.exploded = true;
+            b.explodeY = GROUND_Y;
+            b.explodeRadius = b.maxRadius;
             b.life = 0.42;
             const d = dist({ x: b.x, y: GROUND_Y }, state.player);
             if (d < b.maxRadius + 20) {
@@ -900,6 +910,7 @@
     function startBossPhase() {
       state.phase = "boss";
       state.timeLeft = 120;
+      state.player.y = clamp(state.player.y, state.middleY, GROUND_Y);
       // Preserve playerHp (or reset base HP to 150 while keeping earned body armor & ammo)
       if (state.playerHp <= 0) state.playerHp = BASE_PLAYER_HP;
       // state.armor and state.ammo are intentionally carried over from Phase 1!
@@ -1296,7 +1307,7 @@
         }
       }
 
-      if (state.phase === "defend") {
+      if (state.phase === "defend" || state.phase === "boss") {
         ctx.strokeStyle = "rgba(255,200,60,0.3)"; ctx.lineWidth = 1; ctx.setLineDash([8, 8]);
         ctx.beginPath(); ctx.moveTo(0, state.middleY); ctx.lineTo(W, state.middleY); ctx.stroke(); ctx.setLineDash([]);
       }
@@ -1362,8 +1373,10 @@
           ctx.fillStyle = "#ffcf40"; ctx.beginPath(); ctx.arc(b.x, b.y - 2, 4, 0, Math.PI * 2); ctx.fill();
         } else {
           const alpha = b.life / 0.55;
+          const ey = b.explodeY !== undefined ? b.explodeY : GROUND_Y;
+          const er = b.explodeRadius !== undefined ? b.explodeRadius : b.maxRadius;
           ctx.fillStyle = `rgba(255,80,0,${alpha * 0.5})`; ctx.beginPath();
-          ctx.arc(b.x, GROUND_Y, b.maxRadius * (1 - alpha * 0.3), 0, Math.PI * 2); ctx.fill();
+          ctx.arc(b.x, ey, er * (1 - alpha * 0.3), 0, Math.PI * 2); ctx.fill();
         }
       }
 
@@ -1433,4 +1446,4 @@
   </script>
 </body>
 </html>
-Приказује се waleads_revenge_updated.html.
+Приказује се waleads_revenge_2-v2.html.
