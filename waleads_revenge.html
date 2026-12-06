@@ -347,10 +347,10 @@
       phase: "start",          // start | defend | boss | won | lost
       score: 0,
       baseHp: BASE_MAX_HP,
-      playerHp: 100,
+      playerHp: 120,
       maxPlayerHp: 150,
       ammo: 60,
-      maxAmmo: 150,
+      maxAmmo: 120,
       keys: {},
       player: { x: W / 2, y: H * 0.62, w: 28, h: 28, speed: 4.6 },
       rcs: [],
@@ -366,9 +366,9 @@
       packSize: 0,
       packAlive: 0,
       nextPackTimer: 0,
-      defendTime: 90,          // 1:30
+      defendTime: 110,          // 1:50
       bossTime: 120,           // 2:00
-      timeLeft: 90,
+      timeLeft: 110,
       shoutTimer: 0,
       lastTime: 0,
       shootCooldown: 0,
@@ -405,7 +405,7 @@
 
     // ============== SPAWNERS ==============
     function spawnPack() {
-      const n = randInt(2, 5);
+      const n = randInt(4, 8);
       state.packSize = n;
       state.packAlive = n;
       for (let i = 0; i < n; i++) {
@@ -548,7 +548,7 @@
         state.nextPackTimer -= dt;
         if (state.nextPackTimer <= 0) {
           spawnPack();
-          state.nextPackTimer = rand(3, 5.5);
+          state.nextPackTimer = rand(2, 2.8);
         }
       }
 
@@ -621,7 +621,7 @@
           b.y += b.speed;
           if (b.y >= GROUND_Y) {
             b.exploded = true;
-            b.life = 0.55;
+            b.life = 0.42;
             // damage player if in radius
             const d = dist({ x: b.x, y: GROUND_Y }, state.player);
             if (d < b.maxRadius + 20) {
@@ -758,7 +758,7 @@
       state.baseHp = BASE_MAX_HP;
       state.playerHp = 150;
       state.ammo = 60;
-      state.timeLeft = 90;
+      state.timeLeft = 110;
       state.rcs = [];
       state.bullets = [];
       state.particles = [];
