@@ -1,7 +1,4 @@
 
-waleads_revenge_updated.html
-
-100%
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -459,7 +456,7 @@ waleads_revenge_updated.html
 
     // ============== SPAWNERS ==============
     function spawnPack() {
-      const n = randInt(4, 8);
+      const n = randInt(4, 6);
       state.packSize = n;
       state.packAlive = n;
       for (let i = 0; i < n; i++) {
@@ -468,7 +465,7 @@ waleads_revenge_updated.html
           y: -30 - i * 55,
           w: 26,
           h: 34,
-          speed: rand(1.4, 2.4),
+          speed: rand(1.1, 2.2),
           hp: 1,
           color: `hsl(${rand(0, 40)}, 80%, ${rand(45, 60)}%)`
         });
