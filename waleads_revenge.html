@@ -531,7 +531,7 @@
         // hit base
         const hitY = rc.x < 100 ? BASE_LINE + 30 : rc.x < 560 ? BASE_LINE + 6 : BASE_LINE + 22;
         if (rc.y + rc.h / 2 > hitY) {
-          const dmg = randInt(1, 5);
+          const dmg = randInt(4, 8);
           state.baseHp = Math.max(0, state.baseHp - dmg);
           state.score = Math.max(0, state.score - 10);
           spawnExplosion(rc.x, hitY, 40);
@@ -556,7 +556,7 @@
       state.airdropCooldown -= dt;
       if (state.airdropCooldown <= 0 && state.planes.length === 0) {
         spawnPlane();
-        state.airdropCooldown = rand(13, 24);
+        state.airdropCooldown = rand(21, 38);
       }
 
       // Planes
