@@ -1,3 +1,7 @@
+
+waleads_revenge_updated.html
+
+100%
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -41,6 +45,7 @@
     }
     .hud-item { display: flex; align-items: center; gap: 6px; }
     .hud-value { color: #ffcf40; font-variant-numeric: tabular-nums; min-width: 2.2em; }
+    #armor-display { color: #5bc0ff; }
     #timer-display { color: #7ee868; }
     #timer-display.warning { color: #ff5959; animation: pulse 0.7s infinite alternate; }
     @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
@@ -146,10 +151,11 @@
   <div id="game-wrapper">
     <div id="hud">
       <div class="hud-item">Score: <span class="hud-value" id="score-display">0</span></div>
-      <div class="hud-item">Base HP: <span class="hud-value" id="base-hp-display">150</span></div>
-      <div class="hud-item">Player HP: <span class="hud-value" id="player-hp-display">—</span></div>
+      <div class="hud-item">Base HP: <span class="hud-value" id="base-hp-display">110</span></div>
+      <div class="hud-item">Player HP: <span class="hud-value" id="player-hp-display">150</span></div>
+      <div class="hud-item">Armor: <span class="hud-value" id="armor-display">0</span></div>
       <div class="hud-item">Ammo: <span class="hud-value" id="ammo-display">60</span></div>
-      <div class="hud-item">Time: <span class="hud-value" id="timer-display">1:30</span></div>
+      <div class="hud-item">Time: <span class="hud-value" id="timer-display">1:50</span></div>
     </div>
 
     <div id="canvas-container">
@@ -170,7 +176,7 @@
           <strong>Controls</strong><br>
           Move: WASD or Arrow Keys<br>
           Shoot: Space or Left Click<br>
-          Protect the base in Phase 1, then survive Walead’s napalm in Phase 2.
+          Keep your distance from RCs in Phase 1 &amp; collect Ammo + Armor drops for Phase 2!
         </p>
         <button class="btn" id="title-start-btn">Start</button>
       </div>
@@ -194,13 +200,9 @@
 
   <script>
     // ============== AUDIO ==============
-    // All paths are relative so they work on GitHub Pages
     const AUDIO = {
-      // Intro screen – both play together
-      introVoice: new Audio("02_savedillimore.ogg"),   // original voiceover
-      introMusic: new Audio("celldintro.mp3"),         // new intro mix
-
-      // In-game
+      introVoice: new Audio("02_savedillimore.ogg"),
+      introMusic: new Audio("celldintro.mp3"),
       bgm:        new Audio("waleadrevengebgmusic.mp3"),
       shoot:      new Audio("celldshoot.mp3"),
       napalm:     new Audio("napalmdrop.mp3"),
@@ -220,30 +222,27 @@
       ]
     };
 
-    // Volume & loop settings
     AUDIO.introVoice.loop = false;
-    AUDIO.introVoice.volume = 1.0;   // max the browser allows
+    AUDIO.introVoice.volume = 1.0;
     AUDIO.introMusic.loop = false;
-    AUDIO.introMusic.volume = 0.18;  // lowered so the voiceover stands out
+    AUDIO.introMusic.volume = 0.18;
 
     AUDIO.bgm.loop = true;
     AUDIO.bgm.volume = 0.4;
 
     AUDIO.shoot.volume = 0.55;
     AUDIO.napalm.volume = 0.7;
-    AUDIO.plane.volume = 0.15;   // quieter so it doesn't fight the reinforcement voiceover
+    AUDIO.plane.volume = 0.15;
     AUDIO.reinforce.volume = 0.85;
-    AUDIO.thisIsntOver = new Audio("thisisntover.wav");   // played when Walead loses
+    AUDIO.thisIsntOver = new Audio("thisisntover.wav");
     AUDIO.thisIsntOver.volume = 0.9;
 
-    // Preload shouts
     const shoutAudios = AUDIO.shouts.map(s => {
       const a = new Audio(s.url);
       a.volume = 0.85;
       return { audio: a, text: s.text };
     });
 
-    // Helper: play a sound from start (safe)
     function playSound(audio, restart = true) {
       try {
         if (restart) audio.currentTime = 0;
@@ -251,7 +250,7 @@
       } catch (e) {}
     }
 
-    // ============== GENERATED SOUNDS (Web Audio, no files needed) ==============
+    // ============== GENERATED SOUNDS (Web Audio) ==============
     let actx = null, master = null, noiseBuf = null, heliSnd = null;
     function initAudio() {
       try {
@@ -271,7 +270,6 @@
       g.gain.exponentialRampToValueAtTime(peak, t + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     }
-    // noise burst (filter sweeps down) + falling sine thump
     function boom(vol, dur, f0, thump, delay = 0) {
       if (!actx) return;
       const t = actx.currentTime + delay;
@@ -287,12 +285,11 @@
       hp.type = "highpass"; hp.frequency.value = 1800; env(g, t, vol, 0.07);
       n.connect(hp); hp.connect(g); g.connect(master); n.stop(t + 0.08);
     }
-    function sfxRcShot() { boom(0.5, 0.45, 3500, 170); debrisTick(0.05, 0.12); }           // RC destroyed
-    function sfxBaseHit() {                                                                // Dillimore hit
+    function sfxRcShot() { boom(0.5, 0.45, 3500, 170); debrisTick(0.05, 0.12); }
+    function sfxBaseHit() {
       boom(1.0, 1.2, 2000, 95); boom(0.5, 0.5, 4000, 200, 0.05);
       for (let i = 0; i < 7; i++) debrisTick(rand(0.15, 0.9), rand(0.08, 0.2));
     }
-    // helicopter: chopping rotor noise + blade thump + engine + turbine whine, panned with the heli
     function heliStart() {
       if (!actx || heliSnd) return;
       const t = actx.currentTime;
@@ -338,19 +335,26 @@
     const W = canvas.width;
     const H = canvas.height;
     const BASE_MAX_HP = 110;
-    const MAGS_HP = 25;   // hits needed to kill Mags
-    const MAGS_DMG = 6;   // damage of one Mags pellet
-    const BASE_LINE = H - 116;      // front edge of the Dillimore townhouses
-    const GROUND_Y = BASE_LINE - 34; // lowest point Celldweller / napalm can reach
+    const BASE_PLAYER_HP = 150;
+    const MAGS_HP = 25;
+    const MAGS_DMG = 6;
+    const BASE_LINE = H - 116;
+    const GROUND_Y = BASE_LINE - 34;
+
+    // RC Explosion & Collision constants
+    const RC_BLAST_RADIUS = 95;
+    const RC_BLAST_MAX_DMG = 35;
+    const RC_COLLISION_DMG = 40;
 
     const state = {
       phase: "start",          // start | defend | boss | won | lost
       score: 0,
       baseHp: BASE_MAX_HP,
-      playerHp: 120,
-      maxPlayerHp: 150,
+      playerHp: BASE_PLAYER_HP,
+      armor: 0,                // extra +100 HP per armor pickup, carried over to Phase 2
+      maxArmor: 300,
       ammo: 60,
-      maxAmmo: 120,
+      maxAmmo: 150,
       keys: {},
       player: { x: W / 2, y: H * 0.62, w: 28, h: 28, speed: 4.6 },
       rcs: [],
@@ -366,8 +370,8 @@
       packSize: 0,
       packAlive: 0,
       nextPackTimer: 0,
-      defendTime: 110,          // 1:50
-      bossTime: 120,           // 2:00
+      defendTime: 110,
+      bossTime: 120,
       timeLeft: 110,
       shoutTimer: 0,
       lastTime: 0,
@@ -403,6 +407,56 @@
       };
     }
 
+    // ============== PLAYER DAMAGE & RC BLAST LOGIC ==============
+    function damagePlayer(amount, deathMsg, flashColor = "#f40") {
+      if (state.phase !== "defend" && state.phase !== "boss") return;
+      const dmg = Math.ceil(amount);
+      if (dmg <= 0) return;
+
+      // Armor absorbs damage first, then base Player HP
+      if (state.armor > 0) {
+        if (state.armor >= dmg) {
+          state.armor -= dmg;
+        } else {
+          const remainder = dmg - state.armor;
+          state.armor = 0;
+          state.playerHp = Math.max(0, state.playerHp - remainder);
+        }
+      } else {
+        state.playerHp = Math.max(0, state.playerHp - dmg);
+      }
+
+      spawnExplosion(state.player.x, state.player.y, 26, flashColor);
+      updateHUD();
+
+      if (state.playerHp <= 0) {
+        loseGame(deathMsg);
+      }
+    }
+
+    function triggerRcExplosion(x, y, blastRadius = RC_BLAST_RADIUS, maxDmg = RC_BLAST_MAX_DMG) {
+      // Visual shockwave ring + fire particles
+      state.explosions.push({
+        x, y,
+        r: 10,
+        maxR: blastRadius,
+        life: 0.45,
+        color: "#ff6a00",
+        isBlastRing: true
+      });
+      spawnExplosion(x, y, blastRadius * 0.65, "#ff9d2e");
+
+      // Check proximity damage to player
+      const d = dist({ x, y }, state.player);
+      if (d <= blastRadius) {
+        const falloff = 1 - (d / blastRadius) * 0.55; // 100% at center down to 45% at edge
+        const blastDmg = Math.max(10, Math.round(maxDmg * falloff));
+        state.hintMsg = `RC BLAST DAMAGE (-${blastDmg})!`;
+        state.hintT = 1.5;
+        damagePlayer(blastDmg, "Celldweller was killed by an RC explosion!", "#ff5500");
+      }
+    }
+
     // ============== SPAWNERS ==============
     function spawnPack() {
       const n = randInt(4, 8);
@@ -424,13 +478,22 @@
     function spawnPlane() {
       const who = Math.random() < 0.5 ? "alexmercerfrey" : "gamergejgo";
       const fromLeft = Math.random() < 0.5;
+      const dropX = rand(W * 0.2, W * 0.8);
+      // Randomly spawn a separate body armor crate (~65% chance) alongside the ammo crate
+      const hasArmorDrop = Math.random() < 0.65;
+      const armorOffset = (Math.random() < 0.5 ? -1 : 1) * rand(55, 110);
+      const armorDropX = clamp(dropX + armorOffset, 70, W - 70);
+
       state.planes.push({
         x: fromLeft ? -80 : W + 80,
         y: rand(40, 120),
         vx: fromLeft ? 2.8 : -2.8,
         who,
-        dropped: false,
-        dropX: rand(W * 0.25, W * 0.75)
+        droppedAmmo: false,
+        dropX,
+        hasArmorDrop,
+        droppedArmor: false,
+        armorDropX
       });
       playSound(AUDIO.plane);
       playSound(AUDIO.reinforce);
@@ -488,7 +551,6 @@
         state.player.x = clamp(state.player.x + dx * state.player.speed, 20, W - 20);
         let newY = state.player.y + dy * state.player.speed;
         if (state.phase === "defend") {
-          // cannot go above middle of map
           newY = clamp(newY, state.middleY, GROUND_Y);
         } else {
           newY = clamp(newY, 30, GROUND_Y);
@@ -506,12 +568,12 @@
 
       if (state.phase === "defend") {
         updateDefend(dt);
-        if (state.timeLeft <= 0 && state.baseHp > 0) {
+        if (state.phase === "defend" && state.timeLeft <= 0 && state.baseHp > 0) {
           startBossPhase();
         }
       } else if (state.phase === "boss") {
         updateBoss(dt);
-        if (state.timeLeft <= 0 && state.playerHp > 0) {
+        if (state.phase === "boss" && state.timeLeft <= 0 && state.playerHp > 0) {
           winGame();
         }
       }
@@ -524,20 +586,40 @@
     }
 
     function updateDefend(dt) {
+      const p = state.player;
+
       // RCs
       for (let i = state.rcs.length - 1; i >= 0; i--) {
         const rc = state.rcs[i];
         rc.y += rc.speed;
-        // hit base
+
+        // 1. Physical collision with player
+        if (Math.abs(rc.x - p.x) < (rc.w / 2 + p.w / 2 - 4) && Math.abs(rc.y - p.y) < (rc.h / 2 + p.h / 2 - 4)) {
+          state.rcs.splice(i, 1);
+          state.packAlive--;
+          sfxRcShot();
+          spawnExplosion(rc.x, rc.y, 45, "#ff4400");
+          state.hintMsg = `RC COLLISION (-${RC_COLLISION_DMG})! Keep your distance!`;
+          state.hintT = 1.8;
+          damagePlayer(RC_COLLISION_DMG, "Celldweller collided with an explosive RC!", "#f20");
+          if (state.phase !== "defend") return;
+          continue;
+        }
+
+        // 2. Hit base -> triggers explosion radius that can damage player if nearby
         const hitY = rc.x < 100 ? BASE_LINE + 30 : rc.x < 560 ? BASE_LINE + 6 : BASE_LINE + 22;
         if (rc.y + rc.h / 2 > hitY) {
           const dmg = randInt(3, 6);
           state.baseHp = Math.max(0, state.baseHp - dmg);
           state.score = Math.max(0, state.score - 10);
-          spawnExplosion(rc.x, hitY, 40);
           sfxBaseHit();
           state.rcs.splice(i, 1);
           state.packAlive--;
+
+          // Explosive blast radius at base impact point
+          triggerRcExplosion(rc.x, hitY, RC_BLAST_RADIUS, RC_BLAST_MAX_DMG);
+          if (state.phase !== "defend") return;
+
           if (state.baseHp <= 0) { loseGame("Dillimore has been destroyed!"); return; }
           continue;
         }
@@ -559,43 +641,78 @@
         state.airdropCooldown = rand(21, 38);
       }
 
-      // Planes
+      // Planes dropping smaller random ammo + separate random body armor
       for (let i = state.planes.length - 1; i >= 0; i--) {
         const pl = state.planes[i];
         pl.x += pl.vx;
-        if (!pl.dropped && ((pl.vx > 0 && pl.x >= pl.dropX) || (pl.vx < 0 && pl.x <= pl.dropX))) {
-          pl.dropped = true;
+
+        // Drop Ammo crate (less random ammo: 25 to 45 instead of 60 to 100)
+        if (!pl.droppedAmmo && ((pl.vx > 0 && pl.x >= pl.dropX) || (pl.vx < 0 && pl.x <= pl.dropX))) {
+          pl.droppedAmmo = true;
           state.airdrops.push({
+            type: "ammo",
             x: pl.x,
             y: pl.y + 20,
             vy: 1.8,
-            ammo: randInt(60, 100)
+            ammo: randInt(25, 45)
           });
         }
+
+        // Separately drop Body Armor crate (+100 HP armor)
+        if (pl.hasArmorDrop && !pl.droppedArmor && ((pl.vx > 0 && pl.x >= pl.armorDropX) || (pl.vx < 0 && pl.x <= pl.armorDropX))) {
+          pl.droppedArmor = true;
+          state.airdrops.push({
+            type: "armor",
+            x: pl.x,
+            y: pl.y + 20,
+            vy: 1.65,
+            armor: 100
+          });
+        }
+
         if (pl.x < -100 || pl.x > W + 100) state.planes.splice(i, 1);
       }
 
       // Airdrops – must be caught by the player, otherwise they're lost
       for (let i = state.airdrops.length - 1; i >= 0; i--) {
-        const ad = state.airdrops[i], p = state.player;
+        const ad = state.airdrops[i];
         ad.y += ad.vy;
         if (Math.abs(ad.x - p.x) < 30 && Math.abs(ad.y - p.y) < 32) {
-          state.ammo = Math.min(state.maxAmmo, state.ammo + ad.ammo);
-          spawnExplosion(ad.x, ad.y, 25, "#4af"); sfxPickup();
-          state.hintMsg = "+" + ad.ammo + " ammo!"; state.hintT = 1.5;
+          if (ad.type === "armor") {
+            state.armor = Math.min(state.maxArmor, state.armor + ad.armor);
+            spawnExplosion(ad.x, ad.y, 28, "#38bdf8");
+            sfxPickup();
+            state.hintMsg = "+100 Body Armor!";
+            state.hintT = 1.8;
+          } else {
+            state.ammo = Math.min(state.maxAmmo, state.ammo + ad.ammo);
+            spawnExplosion(ad.x, ad.y, 25, "#4af");
+            sfxPickup();
+            state.hintMsg = "+" + ad.ammo + " ammo!";
+            state.hintT = 1.5;
+          }
           state.airdrops.splice(i, 1);
         } else if (ad.y > GROUND_Y - 10) {
-          spawnExplosion(ad.x, ad.y, 22, "#777"); boom(0.2, 0.25, 800, 90);
-          state.hintMsg = "Ammo drop lost!"; state.hintT = 2;
+          spawnExplosion(ad.x, ad.y, 22, "#777");
+          boom(0.2, 0.25, 800, 90);
+          state.hintMsg = ad.type === "armor" ? "Body armor drop lost!" : "Ammo drop lost!";
+          state.hintT = 2;
           state.airdrops.splice(i, 1);
         }
       }
 
       // Hint banner
       const hint = document.getElementById("drop-hint");
-      if (state.hintT > 0) { state.hintT -= dt; hint.textContent = state.hintMsg; hint.style.display = "block"; }
-      else if (state.planes.length || state.airdrops.length) { hint.textContent = "Catch the drop or you will lose it!"; hint.style.display = "block"; }
-      else hint.style.display = "none";
+      if (state.hintT > 0) {
+        state.hintT -= dt;
+        hint.textContent = state.hintMsg;
+        hint.style.display = "block";
+      } else if (state.planes.length || state.airdrops.length) {
+        hint.textContent = "Catch the supply drops (Ammo & Armor) before they hit the ground!";
+        hint.style.display = "block";
+      } else {
+        hint.style.display = "none";
+      }
     }
 
     function updateBoss(dt) {
@@ -622,12 +739,10 @@
           if (b.y >= GROUND_Y) {
             b.exploded = true;
             b.life = 0.42;
-            // damage player if in radius
             const d = dist({ x: b.x, y: GROUND_Y }, state.player);
             if (d < b.maxRadius + 20) {
-              state.playerHp = Math.max(0, state.playerHp - state.maxPlayerHp / 5);
-              spawnExplosion(state.player.x, state.player.y, 50, "#f40");
-              if (state.playerHp <= 0) { loseGame("Celldweller was burned by napalm!"); return; }
+              damagePlayer(BASE_PLAYER_HP / 5, "Celldweller was burned by napalm!", "#f40");
+              if (state.phase !== "boss") return;
             } else {
               spawnExplosion(b.x, GROUND_Y, b.maxRadius * 0.9, "#f80");
             }
@@ -654,7 +769,7 @@
         m.x += m.vx;
         if (m.x < 60 || m.x > W - 60) { m.vx *= -1; m.x = clamp(m.x, 60, W - 60); }
         m.flash -= dt; m.fireTimer -= dt;
-        if (m.fireTimer <= 0) {            // both sawn-offs fire one pellet straight down
+        if (m.fireTimer <= 0) {
           m.fireTimer = 0.7;
           for (const d of [-1, 1]) {
             state.enemyBullets.push({ x: m.x + d * 24, y: m.y + 28, vx: 0, vy: 7, r: 2.5 });
@@ -669,9 +784,8 @@
         if (b.x < -10 || b.x > W + 10 || b.y > H + 10 || b.y < -10) { state.enemyBullets.splice(i, 1); continue; }
         if (Math.hypot(b.x - p.x, b.y - p.y) < 15) {
           state.enemyBullets.splice(i, 1);
-          state.playerHp = Math.max(0, state.playerHp - MAGS_DMG);
-          spawnExplosion(p.x, p.y, 12, "#f66");
-          if (state.playerHp <= 0) { loseGame("Celldweller was gunned down by Mags!"); return; }
+          damagePlayer(MAGS_DMG, "Celldweller was gunned down by Mags!", "#f66");
+          if (state.phase !== "boss") return;
         }
       }
     }
@@ -694,7 +808,7 @@
           state.bullets.splice(i, 1); spawnExplosion(b.x, b.y, 8, "#ffd84a"); hitMags(); continue;
         }
 
-        // hit RCs
+        // Hit RCs -> same exploding radius applies if player shoots RC while close!
         for (let j = state.rcs.length - 1; j >= 0; j--) {
           const rc = state.rcs[j];
           if (Math.abs(b.x - rc.x) < rc.w / 2 + 4 && Math.abs(b.y - rc.y) < rc.h / 2 + 4) {
@@ -702,8 +816,8 @@
             state.rcs.splice(j, 1);
             state.packAlive--;
             state.score += 10;
-            spawnExplosion(rc.x, rc.y, 28);
             sfxRcShot();
+            triggerRcExplosion(rc.x, rc.y, RC_BLAST_RADIUS, RC_BLAST_MAX_DMG);
             break;
           }
         }
@@ -723,7 +837,11 @@
       for (let i = state.explosions.length - 1; i >= 0; i--) {
         const e = state.explosions[i];
         e.life -= dt;
-        e.r += 60 * dt;
+        if (e.isBlastRing) {
+          e.r += ((e.maxR - 10) / 0.45) * dt;
+        } else {
+          e.r += 60 * dt;
+        }
         if (e.life <= 0) state.explosions.splice(i, 1);
       }
     }
@@ -749,14 +867,14 @@
       document.getElementById("drop-hint").style.display = "none"; state.hintT = 0;
       state.mags = null; state.enemyBullets = [];
       document.getElementById("big-msg").style.display = "none"; clearTimeout(window._bigT2);
-      // Stop intro sounds
       try { AUDIO.introVoice.pause(); AUDIO.introVoice.currentTime = 0; } catch(e) {}
       try { AUDIO.introMusic.pause(); AUDIO.introMusic.currentTime = 0; } catch(e) {}
 
       state.phase = "defend";
       state.score = 0;
       state.baseHp = BASE_MAX_HP;
-      state.playerHp = 150;
+      state.playerHp = BASE_PLAYER_HP;
+      state.armor = 0;
       state.ammo = 60;
       state.timeLeft = 110;
       state.rcs = [];
@@ -776,18 +894,18 @@
       document.getElementById("intro-screen").style.display = "none";
       document.getElementById("end-screen").style.display = "none";
       document.getElementById("phase-label").textContent = "PHASE 1 — DEFEND DILLIMORE";
-      document.getElementById("player-hp-display").textContent = "—";
+      updateHUD();
 
-      // Start game background music
       playSound(AUDIO.bgm);
-
       spawnPack();
     }
 
     function startBossPhase() {
       state.phase = "boss";
       state.timeLeft = 120;
-      state.playerHp = 150;
+      // Preserve playerHp (or reset base HP to 150 while keeping earned body armor & ammo)
+      if (state.playerHp <= 0) state.playerHp = BASE_PLAYER_HP;
+      // state.armor and state.ammo are intentionally carried over from Phase 1!
       state.rcs = [];
       state.planes = [];
       state.airdrops = [];
@@ -797,11 +915,11 @@
       heliStart();
       document.getElementById("drop-hint").style.display = "none";
       document.getElementById("phase-label").textContent = "PHASE 2 — WALEAD99 & MAGS";
-      document.getElementById("player-hp-display").textContent = "100";
+      updateHUD();
       showTranslation("Alexmercer & Gamergejgo fled! You're on your own!");
       state.mags = { x: W * 0.3, y: 175, vx: 5.9, hp: MAGS_HP, fireTimer: 1.5, hand: 0, flash: 0 };
       state.enemyBullets = [];
-      showBig("Hope you saved that ammunition, you will need it now!", 4.5);
+      showBig("hope you saved your armor and ammo, it's gonna get tough!", 4.5, "#ffe14a");
       clearTimeout(window._bigT2);
       window._bigT2 = setTimeout(() => {
         if (state.phase === "boss") showBig("Forget about the base, survive Walead and Mags now!", 4.5, "#ff2a2a");
@@ -858,45 +976,6 @@
       g.fillStyle = "#3f7d2c"; g.beginPath(); g.arc(x, y, R * .5, 0, 7); g.fill();
     }
 
-    function drawHouse(g, x, i, r) {
-      const w = 114, wall = ["#c9a27a","#b86a4b","#d8cdb4","#8fa3b8","#c4b06a","#a8785a","#cfc3b0","#9aa88a"][i];
-      const roof = ["#6b2f2a","#3e4a5a","#5a3a2a","#2f4a3a","#6b2f2a","#4a3a5a","#3e4a5a","#5a3a2a"][i];
-      const y0 = BASE_LINE, H0 = H - y0;
-      // facade
-      let gr = g.createLinearGradient(0, y0 + 38, 0, H); gr.addColorStop(0, wall); gr.addColorStop(1, "rgba(0,0,0,.35)");
-      g.fillStyle = wall; g.fillRect(x, y0 + 36, w, H0 - 36); g.fillStyle = gr; g.fillRect(x, y0 + 36, w, H0 - 36);
-      g.strokeStyle = "rgba(0,0,0,.12)"; g.lineWidth = 1;
-      for (let y = y0 + 42; y < H; y += 5) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.stroke(); }
-      // roof with shingles
-      gr = g.createLinearGradient(0, y0, 0, y0 + 38); gr.addColorStop(0, roof); gr.addColorStop(1, "rgba(0,0,0,.45)");
-      g.fillStyle = roof; g.fillRect(x - 2, y0, w + 4, 38); g.fillStyle = gr; g.fillRect(x - 2, y0, w + 4, 38);
-      g.strokeStyle = "rgba(0,0,0,.28)";
-      for (let row = 0; row < 6; row++) {
-        const yy = y0 + row * 6.5; g.beginPath(); g.moveTo(x - 2, yy); g.lineTo(x + w + 2, yy); g.stroke();
-        for (let xx = x + (row % 2) * 6; xx < x + w; xx += 12) { g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx, yy + 6.5); g.stroke(); }
-      }
-      g.fillStyle = "rgba(255,255,255,.16)"; g.fillRect(x - 2, y0, w + 4, 3);
-      g.fillStyle = "rgba(0,0,0,.4)"; g.fillRect(x - 2, y0 + 36, w + 4, 4);      // eave shadow
-      // chimney
-      const cx = x + 14 + r() * 70; g.fillStyle = "#7a3a2a"; g.fillRect(cx, y0 + 4, 12, 18); g.fillStyle = "#3a2a24"; g.fillRect(cx - 2, y0 + 2, 16, 4);
-      // windows
-      for (const wx of [x + 12, x + w - 34]) {
-        g.fillStyle = "#f2efe6"; g.fillRect(wx - 3, y0 + 46, 28, 30);
-        const gl = g.createLinearGradient(0, y0 + 49, 0, y0 + 73);
-        const lit = r() < .5; gl.addColorStop(0, lit ? "#ffe6a0" : "#a9d4ec"); gl.addColorStop(1, lit ? "#e0a040" : "#5a88a8");
-        g.fillStyle = gl; g.fillRect(wx, y0 + 49, 22, 24);
-        g.fillStyle = "#f2efe6"; g.fillRect(wx + 10, y0 + 49, 2, 24); g.fillRect(wx, y0 + 60, 22, 2);
-        g.fillStyle = "#3a5a8a"; g.fillRect(wx - 7, y0 + 47, 5, 28); g.fillRect(wx + 24, y0 + 47, 5, 28);   // shutters
-        g.fillStyle = "#6a4a2a"; g.fillRect(wx - 4, y0 + 76, 30, 5);                                        // sill
-        g.fillStyle = r() < .5 ? "#e0507a" : "#ffd040"; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(wx + k * 5.5, y0 + 75, 2.2, 0, 7); g.fill(); }
-      }
-      // door
-      const dx = x + w / 2 - 11; g.fillStyle = "#e8e4d8"; g.fillRect(dx - 3, y0 + 66, 28, H0 - 66);
-      g.fillStyle = ["#5a2a1a","#2a4a5a","#3a5a2a","#6a3a1a"][i % 4]; g.beginPath(); g.roundRect(dx, y0 + 70, 22, H0 - 70, 4); g.fill();
-      g.fillStyle = "#ffd040"; g.beginPath(); g.arc(dx + 17, y0 + 88, 1.8, 0, 7); g.fill();
-      g.fillStyle = "#8a847a"; g.fillRect(dx - 4, H - 5, 30, 5);
-    }
-
     function drawPolice(g, r) {
       const y0 = BASE_LINE, B = "#a8472f", cream = "#e6dcc2", stone = "#c9bfa4";
       let gr = g.createLinearGradient(0, y0 - 16, 0, H); gr.addColorStop(0, "#427f2e"); gr.addColorStop(1, "#2f5f22");
@@ -925,13 +1004,11 @@
         g.moveTo(x, y0 + 110); g.lineTo(x + w, y0 + 110); for (let xx = x; xx < x + w; xx += 28) { g.moveTo(xx, y0 + 104); g.lineTo(xx, y0 + 110); g.moveTo(xx + 14, y0 + 110); g.lineTo(xx + 14, y0 + 116); } g.stroke();
       };
       const cap = (x, y, w) => { g.fillStyle = cream; g.fillRect(x, y, w, 10); g.fillStyle = "rgba(255,255,255,.5)"; g.fillRect(x, y, w, 2); g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(x, y + 10, w, 3); };
-      // right wing (one storey)
       cap(556, y0 + 26, 388); brick(560, y0 + 36, 380, 68);
       awning(600, y0 + 54, 180);
       for (let i = 0; i < 8; i++) win(606 + i * 22, y0 + 68, 14, 12);
       win(640, y0 + 42, 12, 8); win(740, y0 + 42, 12, 8); win(850, y0 + 56, 22, 26);
       foundation(560, 384);
-      // main two-storey block
       cap(96, y0, 468); brick(100, y0 + 10, 460, 46);
       for (const wy of [y0 + 16, y0 + 34]) for (let i = 0; i < 9; i++) { const wx = 116 + i * 48; if (wx > 232 && wx < 384) continue; win(wx, wy, 12, 12); }
       g.fillStyle = cream; g.fillRect(100, y0 + 56, 460, 6); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(100, y0 + 62, 460, 2);
@@ -940,23 +1017,19 @@
       awning(266, y0 + 66, 84); win(272, y0 + 82, 16, 14); win(298, y0 + 82, 16, 14); win(324, y0 + 82, 16, 14);
       win(402, y0 + 76, 16, 20); win(430, y0 + 76, 16, 20); win(500, y0 + 76, 16, 20);
       foundation(100, 460);
-      // entrance + steps
       g.fillStyle = cream; g.fillRect(204, y0 + 66, 38, 38); g.fillStyle = "#2a2420"; g.fillRect(209, y0 + 70, 28, 34);
       g.fillStyle = "#9ec4d8"; g.fillRect(212, y0 + 73, 10, 14); g.fillRect(224, y0 + 73, 10, 14);
       g.fillStyle = cream; g.fillRect(200, y0 + 98, 46, 6); g.fillRect(196, y0 + 104, 54, 6); g.fillRect(192, y0 + 110, 62, 6);
       g.fillStyle = "rgba(0,0,0,.2)"; g.fillRect(200, y0 + 103, 46, 1); g.fillRect(196, y0 + 109, 54, 1);
-      // big POLICE DEPARTMENT sign
       g.fillStyle = "#f6f4ee"; g.fillRect(250, y0 + 36, 124, 28); g.strokeStyle = "#aaa"; g.lineWidth = 2; g.strokeRect(250, y0 + 36, 124, 28);
       g.fillStyle = "#c22"; g.beginPath(); g.arc(264, y0 + 50, 7, 0, 7); g.fill(); g.fillStyle = "#e8c040"; g.beginPath(); g.arc(264, y0 + 50, 3.5, 0, 7); g.fill();
       g.fillStyle = "#222"; g.font = "bold 10px sans-serif"; g.textAlign = "center"; g.fillText("POLICE", 322, y0 + 48);
       g.fillStyle = "#b22"; g.font = "bold 11px sans-serif"; g.fillText("DEPARTMENT", 322, y0 + 60);
-      // garage on the left
       cap(0, y0 + 34, 104); g.fillStyle = "#cdbf9f"; g.fillRect(0, y0 + 44, 100, 60);
       g.fillStyle = "#8d9298"; g.fillRect(12, y0 + 58, 32, 46); g.fillRect(56, y0 + 58, 32, 46);
       g.strokeStyle = "rgba(0,0,0,.3)"; g.lineWidth = 1; for (let yy = y0 + 64; yy < y0 + 104; yy += 6) { g.beginPath(); g.moveTo(12, yy); g.lineTo(44, yy); g.moveTo(56, yy); g.lineTo(88, yy); g.stroke(); }
       foundation(0, 100);
       g.fillStyle = "#f6f4ee"; g.fillRect(10, y0 + 46, 62, 10); g.fillStyle = "#222"; g.font = "bold 7px sans-serif"; g.fillText("POLICE DEPT", 41, y0 + 54);
-      // lawn sign + bushes + sandbags
       g.fillStyle = "#555"; g.fillRect(700, y0 + 12, 2, 12); g.fillRect(736, y0 + 12, 2, 12);
       g.fillStyle = "#f6f4ee"; g.fillRect(692, y0 + 2, 54, 18); g.strokeStyle = "#999"; g.lineWidth = 1; g.strokeRect(692, y0 + 2, 54, 18);
       g.fillStyle = "#222"; g.font = "bold 9px sans-serif"; g.fillText("DILLIMORE", 719, y0 + 12); g.fillStyle = "#b22"; g.font = "bold 6px sans-serif"; g.fillText("POLICE DEPT", 719, y0 + 18);
@@ -969,7 +1042,6 @@
     const bg = document.createElement("canvas"); bg.width = W; bg.height = H;
     function buildBackground() {
       const g = bg.getContext("2d"), r = mulberry(7), R = (a, b) => a + r() * (b - a);
-      // grass base + blotches + mowing bands
       let gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#4e8a35"); gr.addColorStop(1, "#3a6f2a");
       g.fillStyle = gr; g.fillRect(0, 0, W, H);
       for (let i = 0; i < 70; i++) {
@@ -978,7 +1050,6 @@
         g.fillStyle = b; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
       }
       for (let y = 0; y < H; y += 56) { g.fillStyle = (y / 56) % 2 ? "rgba(255,255,255,.025)" : "rgba(0,0,0,.035)"; g.fillRect(0, y, W, 56); }
-      // dirt road leading into town
       const P = new Path2D(); P.moveTo(W * .5, -10); P.bezierCurveTo(W * .36, H * .2, W * .64, H * .42, W * .5, BASE_LINE);
       g.lineCap = "round";
       g.strokeStyle = "rgba(70,48,28,.55)"; g.lineWidth = 104; g.stroke(P);
@@ -987,19 +1058,16 @@
       g.save(); g.setLineDash([14, 9]); g.strokeStyle = "rgba(50,32,16,.3)"; g.lineWidth = 5;
       for (const o of [-18, 18]) { g.translate(o, 0); g.stroke(P); g.translate(-o, 0); }
       g.restore();
-      // grass blades (skip the road)
       g.lineWidth = 1.2; g.save(); g.lineWidth = 80;
       const cols = ["#2f6322", "#3f7a2b", "#5a9a3a", "#6aad45", "#2a5a1e"], blades = [];
       for (let i = 0; i < 5500; i++) { const x = R(0, W), y = R(0, BASE_LINE); if (!g.isPointInStroke(P, x, y)) blades.push([x, y, cols[r() * 5 | 0], R(-3, 3), R(4, 9)]); }
       g.restore(); g.lineWidth = 1.2;
       for (const [x, y, c, dx, l] of blades) { g.strokeStyle = c; g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y - l); g.stroke(); }
-      // scorch craters from earlier attacks
       for (let i = 0; i < 6; i++) {
         const x = R(60, W - 60), y = R(40, BASE_LINE - 60), rad = R(18, 34), b = g.createRadialGradient(x, y, 2, x, y, rad);
         b.addColorStop(0, "rgba(20,14,10,.75)"); b.addColorStop(.7, "rgba(40,30,20,.45)"); b.addColorStop(1, "rgba(0,0,0,0)");
         g.fillStyle = b; g.beginPath(); g.ellipse(x, y, rad * 1.2, rad, 0, 0, 7); g.fill();
       }
-      // flowers, rocks
       for (let i = 0; i < 160; i++) { g.fillStyle = ["#fff", "#ffe14a", "#ff8fb8", "#c8a0ff"][r() * 4 | 0]; g.beginPath(); g.arc(R(0, W), R(0, BASE_LINE - 20), 1.6, 0, 7); g.fill(); }
       for (let i = 0; i < 22; i++) {
         const x = R(0, W), y = R(10, BASE_LINE - 30), rw = R(4, 11);
@@ -1007,33 +1075,30 @@
         g.fillStyle = "#8b8b86"; g.beginPath(); g.ellipse(x, y, rw, rw * .7, 0, 0, 7); g.fill();
         g.fillStyle = "rgba(255,255,255,.35)"; g.beginPath(); g.ellipse(x - rw * .3, y - rw * .25, rw * .4, rw * .2, 0, 0, 7); g.fill();
       }
-      // trees along the edges, bushes scattered
       for (let i = 0; i < 12; i++) drawTree(g, r, (i % 2 ? W - R(22, 60) : R(22, 60)), 30 + i * 40 + R(-10, 10), R(20, 32));
       for (let i = 0; i < 16; i++) { const x = R(0, W); if (Math.abs(x - W / 2) > 70) drawTree(g, r, x, R(20, BASE_LINE - 40), R(9, 15)); }
       drawPolice(g, r);
-      // vignette
       const v = g.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, W * .65);
       v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.38)"); g.fillStyle = v; g.fillRect(0, 0, W, H);
     }
 
-    // Walead99's face – used in the helicopter cockpit and on the intro screen
     function drawWaleadHead(c, x, y, s) {
       c.save(); c.translate(x, y); c.scale(s, s);
       c.fillStyle = "#c58b63"; [-1, 1].forEach(d => { c.beginPath(); c.ellipse(d * 42, 6, 7, 12, 0, 0, 7); c.fill(); });
       let g = c.createLinearGradient(0, -50, 0, 55); g.addColorStop(0, "#e6b690"); g.addColorStop(1, "#c48a62");
       c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, 42, 52, 0, 0, 7); c.fill();
       c.save(); c.beginPath(); c.ellipse(0, 0, 42, 52, 0, 0, 7); c.clip(); c.fillStyle = "rgba(45,30,25,.3)"; c.fillRect(-45, 16, 90, 45); c.restore();
-      c.fillStyle = "#4d5b3a"; c.beginPath(); c.ellipse(0, -20, 46, 38, 0, Math.PI, 0); c.closePath(); c.fill();   // helmet
+      c.fillStyle = "#4d5b3a"; c.beginPath(); c.ellipse(0, -20, 46, 38, 0, Math.PI, 0); c.closePath(); c.fill();
       c.fillStyle = "#2f3a24"; c.fillRect(-46, -24, 92, 7);
-      [-1, 1].forEach(d => {                                                                                          // goggles on helmet
+      [-1, 1].forEach(d => {
         c.fillStyle = "#222"; c.beginPath(); c.arc(d * 17, -34, 12, 0, 7); c.fill();
         c.fillStyle = "#e0a030"; c.beginPath(); c.arc(d * 17, -34, 8.5, 0, 7); c.fill();
         c.fillStyle = "rgba(255,255,255,.55)"; c.beginPath(); c.arc(d * 17 - 3, -37, 2.5, 0, 7); c.fill();
       });
-      c.fillStyle = "#1d1d1d"; [-1, 1].forEach(d => { c.beginPath(); c.arc(d * 47, 4, 10, 0, 7); c.fill(); });      // headset + mic
+      c.fillStyle = "#1d1d1d"; [-1, 1].forEach(d => { c.beginPath(); c.arc(d * 47, 4, 10, 0, 7); c.fill(); });
       c.strokeStyle = "#1d1d1d"; c.lineWidth = 4; c.beginPath(); c.moveTo(-47, 4); c.quadraticCurveTo(-40, 38, -14, 42); c.stroke();
       c.fillStyle = "#222"; c.beginPath(); c.arc(-12, 42, 4.5, 0, 7); c.fill();
-      c.strokeStyle = "#2a1a12"; c.lineWidth = 7; c.lineCap = "round";                                               // angry brows
+      c.strokeStyle = "#2a1a12"; c.lineWidth = 7; c.lineCap = "round";
       c.beginPath(); c.moveTo(-31, -8); c.lineTo(-8, 0); c.moveTo(31, -8); c.lineTo(8, 0); c.stroke();
       [-1, 1].forEach(d => {
         c.fillStyle = "#fff"; c.beginPath(); c.ellipse(d * 18, 8, 9, 6, 0, 0, 7); c.fill();
@@ -1041,13 +1106,12 @@
       });
       c.strokeStyle = "#7a4a30"; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-28, 3); c.lineTo(-9, 7); c.moveTo(28, 3); c.lineTo(9, 7); c.stroke();
       c.strokeStyle = "rgba(100,55,35,.7)"; c.lineWidth = 3; c.beginPath(); c.moveTo(0, 10); c.lineTo(-5, 26); c.lineTo(3, 27); c.stroke();
-      c.fillStyle = "#3a1410"; c.beginPath(); c.roundRect(-17, 34, 34, 13, 5); c.fill();                             // gritted teeth
+      c.fillStyle = "#3a1410"; c.beginPath(); c.roundRect(-17, 34, 34, 13, 5); c.fill();
       c.fillStyle = "#f4f0e6"; c.fillRect(-14, 35, 28, 5);
       c.strokeStyle = "#3a1410"; c.lineWidth = 1; for (let i = -12; i <= 12; i += 7) { c.beginPath(); c.moveTo(i, 35); c.lineTo(i, 40); c.stroke(); }
       c.restore();
     }
 
-    // Static generated image for the intro screen: burning Dillimore, smoke, helicopters and an angry Walead99
     function drawIntroScene() {
       const c = document.getElementById("intro-bg").getContext("2d"), r = mulberry(21);
       let g = c.createLinearGradient(0, 0, 0, 560); g.addColorStop(0, "#140a1c"); g.addColorStop(.55, "#6e2418"); g.addColorStop(1, "#e0782c");
@@ -1062,11 +1126,11 @@
         const f = c.createRadialGradient(fx, 520, 5, fx, 520, 170); f.addColorStop(0, "rgba(255,170,40,.75)"); f.addColorStop(1, "rgba(255,80,0,0)");
         c.fillStyle = f; c.fillRect(fx - 170, 350, 340, 210);
       }
-      for (const [hx, hy] of [[150, 120], [810, 150]]) {              // distant helicopter silhouettes
+      for (const [hx, hy] of [[150, 120], [810, 150]]) {
         c.fillStyle = "#120a0a"; c.beginPath(); c.ellipse(hx, hy, 26, 11, 0, 0, 7); c.fill();
         c.fillRect(hx - 62, hy - 4, 40, 4); c.fillRect(hx - 40, hy - 17, 80, 3); c.fillRect(hx - 2, hy - 14, 4, 6);
       }
-      c.fillStyle = "#c48a62"; c.fillRect(440, 400, 80, 50);          // neck
+      c.fillStyle = "#c48a62"; c.fillRect(440, 400, 80, 50);
       c.fillStyle = "#4d5b3a"; c.beginPath(); c.ellipse(480, 520, 230, 120, 0, Math.PI, 0); c.fill(); c.fillRect(250, 520, 460, 40);
       c.strokeStyle = "#222"; c.lineWidth = 14; c.beginPath(); c.moveTo(405, 425); c.lineTo(385, 560); c.moveTo(555, 425); c.lineTo(575, 560); c.stroke();
       drawWaleadHead(c, 480, 320, 2.1);
@@ -1076,16 +1140,29 @@
 
     function drawPlayer(p) {
       ctx.save(); ctx.translate(p.x, p.y);
+      // Blue tactical shield glow if player has body armor
+      if (state.armor > 0) {
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.7)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(4, 8, 18, 13, 0, 0, 7); ctx.fill();
       ctx.fillStyle = "#1d242c"; ctx.beginPath(); ctx.roundRect(-10, 8, 8, 9, 3); ctx.fill(); ctx.beginPath(); ctx.roundRect(2, 8, 8, 9, 3); ctx.fill();
       ctx.fillStyle = "#2c3a2a"; ctx.beginPath(); ctx.roundRect(-9, 4, 18, 10, 3); ctx.fill();
-      let g = ctx.createLinearGradient(-14, 0, 14, 0); g.addColorStop(0, "#34506f"); g.addColorStop(.5, "#6f93b8"); g.addColorStop(1, "#34506f");
+      let g = ctx.createLinearGradient(-14, 0, 14, 0);
+      if (state.armor > 0) {
+        g.addColorStop(0, "#1d6fa5"); g.addColorStop(.5, "#5bc0ff"); g.addColorStop(1, "#1d6fa5");
+      } else {
+        g.addColorStop(0, "#34506f"); g.addColorStop(.5, "#6f93b8"); g.addColorStop(1, "#34506f");
+      }
       ctx.fillStyle = g; ctx.strokeStyle = "#1d2f44"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(-14, -9, 28, 22, 7); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fillRect(-8, -6, 16, 5); ctx.fillStyle = "#1d2f44"; ctx.fillRect(-1, -9, 2, 22);
       ctx.lineCap = "round"; ctx.strokeStyle = "#33506e"; ctx.lineWidth = 7;
       ctx.beginPath(); ctx.moveTo(-13, -2); ctx.lineTo(-4, -17); ctx.moveTo(13, -1); ctx.lineTo(4, -9); ctx.stroke();
-      ctx.fillStyle = "#111"; ctx.fillRect(-1.5, -37, 3, 16);                                   // barrel
-      ctx.fillStyle = "#2b2b2b"; ctx.beginPath(); ctx.roundRect(-3.5, -24, 7, 22, 2); ctx.fill();   // receiver
+      ctx.fillStyle = "#111"; ctx.fillRect(-1.5, -37, 3, 16);
+      ctx.fillStyle = "#2b2b2b"; ctx.beginPath(); ctx.roundRect(-3.5, -24, 7, 22, 2); ctx.fill();
       ctx.fillStyle = "#6b4a2a"; ctx.fillRect(-3, -3, 6, 7); ctx.fillStyle = "#888"; ctx.fillRect(-1, -28, 2, 4);
       ctx.fillStyle = "#1d242c"; ctx.beginPath(); ctx.arc(-4, -17, 3.5, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(4, -9, 3.5, 0, 7); ctx.fill();
       ctx.fillStyle = "#5d84ab"; [-16, 16].forEach(x => { ctx.beginPath(); ctx.arc(x, -2, 7, 0, 7); ctx.fill(); ctx.stroke(); });
@@ -1101,6 +1178,16 @@
     }
 
     function drawRC(rc) {
+      // Subtle danger blast ring indicator around each RC
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 90, 30, 0.18)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(rc.x, rc.y, RC_BLAST_RADIUS, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
       ctx.save(); ctx.translate(rc.x, rc.y);
       ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(3, 4, 15, 19, 0, 0, 7); ctx.fill();
       ctx.fillStyle = "#151515"; for (const x of [-14.5, 14.5]) for (const y of [-10, 10]) ctx.fillRect(x - 3, y - 5, 6, 10);
@@ -1108,7 +1195,7 @@
       ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.fillRect(-2, -17, 4, 34);
       ctx.fillStyle = "#9fd6ee"; ctx.beginPath(); ctx.roundRect(-8, 2, 16, 8, 3); ctx.fill();
       ctx.fillStyle = "#5a8aa0"; ctx.fillRect(-7, -6, 14, 5);
-      ctx.fillStyle = "#c22"; ctx.fillRect(-8, -15, 16, 7); ctx.fillStyle = "#111"; ctx.fillRect(-8, -12, 16, 1.5);   // strapped dynamite
+      ctx.fillStyle = "#c22"; ctx.fillRect(-8, -15, 16, 7); ctx.fillStyle = "#111"; ctx.fillRect(-8, -12, 16, 1.5);
       ctx.fillStyle = Math.sin(performance.now() / 90) > 0 ? "#ff0" : "#f80"; ctx.beginPath(); ctx.arc(0, -18, 2.5, 0, 7); ctx.fill();
       ctx.fillStyle = "#ffe680"; ctx.fillRect(-10, 15, 5, 3); ctx.fillRect(5, 15, 5, 3);
       ctx.restore();
@@ -1150,15 +1237,15 @@
       ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(0, 38, 16, 5, 0, 0, 7); ctx.fill();
       ctx.fillStyle = "#2b2b33"; ctx.beginPath(); ctx.roundRect(-9, 14, 7, 20 + lg, 3); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.roundRect(2, 14, 7, 20 - lg, 3); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#111"; ctx.fillRect(-11, 33 + lg, 10, 5); ctx.fillRect(1, 33 - lg, 10, 5);      // heels
+      ctx.fillStyle = "#111"; ctx.fillRect(-11, 33 + lg, 10, 5); ctx.fillRect(1, 33 - lg, 10, 5);
       ctx.fillStyle = "#17171c"; ctx.beginPath(); ctx.moveTo(-11, 6); ctx.lineTo(11, 6); ctx.lineTo(15, 20); ctx.lineTo(-15, 20); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#1d1d24"; ctx.beginPath(); ctx.roundRect(-13, -10, 26, 20, 6); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = "rgba(150,150,170,.35)"; ctx.lineWidth = .8;                                      // pinstripes
+      ctx.strokeStyle = "rgba(150,150,170,.35)"; ctx.lineWidth = .8;
       for (let x = -10; x <= 10; x += 4) { ctx.beginPath(); ctx.moveTo(x, -8); ctx.lineTo(x, 9); ctx.stroke(); }
-      ctx.strokeStyle = OL; ctx.lineWidth = 1; ctx.fillStyle = "#fff";                                    // white collar
+      ctx.strokeStyle = OL; ctx.lineWidth = 1; ctx.fillStyle = "#fff";
       ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(-9, -12); ctx.lineTo(-4, -1); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(9, -12); ctx.lineTo(4, -1); ctx.closePath(); ctx.fill(); ctx.stroke();
-      for (const d of [-1, 1]) {                                                                          // arms + sawn-offs
+      for (const d of [-1, 1]) {
         ctx.strokeStyle = OL; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(d * 12, -6); ctx.lineTo(d * 22, 6); ctx.stroke();
         ctx.strokeStyle = "#1d1d24"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(d * 12, -6); ctx.lineTo(d * 22, 6); ctx.stroke();
         ctx.fillStyle = "#555"; ctx.strokeStyle = OL; ctx.lineWidth = 1;
@@ -1174,18 +1261,18 @@
           ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(fx, 28, 3, 0, 7); ctx.fill();
         }
       }
-      ctx.fillStyle = "#14141a"; ctx.strokeStyle = OL; ctx.lineWidth = 1.5;                               // ponytail
+      ctx.fillStyle = "#14141a"; ctx.strokeStyle = OL; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.ellipse(14 + Math.sin(t * 8) * 2, -20, 5, 11, .3, 0, 7); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#d9a878"; ctx.beginPath(); ctx.ellipse(0, -24, 13, 14, 0, 0, 7); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#14141a"; ctx.beginPath(); ctx.ellipse(0, -30, 14, 10, 0, Math.PI, 0); ctx.closePath(); ctx.fill();
       ctx.fillRect(-14, -31, 3, 12); ctx.fillRect(11, -31, 3, 12);
       ctx.strokeStyle = "rgba(255,255,255,.25)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(-3, -33, 8, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke();
-      ctx.lineWidth = 1.8; ctx.strokeStyle = "#000"; ctx.fillStyle = "rgba(190,225,255,.55)";            // glasses
+      ctx.lineWidth = 1.8; ctx.strokeStyle = "#000"; ctx.fillStyle = "rgba(190,225,255,.55)";
       for (const x of [-11, 2]) { ctx.beginPath(); ctx.roundRect(x, -29, 9, 7, 2); ctx.fill(); ctx.stroke(); }
       ctx.beginPath(); ctx.moveTo(-2, -26); ctx.lineTo(2, -26); ctx.moveTo(-11, -26); ctx.lineTo(-13, -27); ctx.moveTo(11, -26); ctx.lineTo(13, -27); ctx.stroke();
       ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(-6.5, -25.5, 1.4, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(6.5, -25.5, 1.4, 0, 7); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(-12, -32); ctx.lineTo(-3, -30); ctx.moveTo(12, -32); ctx.lineTo(3, -30); ctx.stroke();   // angry brows
-      ctx.strokeStyle = "#6a2a1a"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-4, -17); ctx.quadraticCurveTo(0, -13, 5, -18); ctx.stroke();   // smirk
+      ctx.beginPath(); ctx.moveTo(-12, -32); ctx.lineTo(-3, -30); ctx.moveTo(12, -32); ctx.lineTo(3, -30); ctx.stroke();
+      ctx.strokeStyle = "#6a2a1a"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-4, -17); ctx.quadraticCurveTo(0, -13, 5, -18); ctx.stroke();
       ctx.restore();
       const bw = 54;
       ctx.fillStyle = "#000"; ctx.fillRect(m.x - bw / 2 - 1, m.y - 62, bw + 2, 7);
@@ -1239,13 +1326,29 @@
         ctx.strokeText(nm, pl.x, pl.y - 34); ctx.fillText(nm, pl.x, pl.y - 34);
       }
 
+      // Draw Ammo & Body Armor Airdrop Crates
       for (const ad of state.airdrops) {
+        // Parachute canopy
         ctx.fillStyle = "#e8e4d0"; ctx.beginPath(); ctx.arc(ad.x, ad.y - 34, 22, Math.PI, 0); ctx.fill();
-        ctx.fillStyle = "#c33"; ctx.beginPath(); ctx.arc(ad.x, ad.y - 34, 22, Math.PI * 1.35, Math.PI * 1.65); ctx.lineTo(ad.x, ad.y - 34); ctx.fill();
+        ctx.fillStyle = ad.type === "armor" ? "#1d8fe1" : "#c33";
+        ctx.beginPath(); ctx.arc(ad.x, ad.y - 34, 22, Math.PI * 1.35, Math.PI * 1.65); ctx.lineTo(ad.x, ad.y - 34); ctx.fill();
         ctx.strokeStyle = "#444"; ctx.lineWidth = 1; ctx.beginPath();
-        ctx.moveTo(ad.x - 22, ad.y - 34); ctx.lineTo(ad.x - 10, ad.y - 10); ctx.moveTo(ad.x + 22, ad.y - 34); ctx.lineTo(ad.x + 10, ad.y - 10); ctx.stroke();
-        ctx.fillStyle = "#8a6a3a"; ctx.fillRect(ad.x - 12, ad.y - 10, 24, 20); ctx.strokeStyle = "#4a3a1a"; ctx.strokeRect(ad.x - 12, ad.y - 10, 24, 20);
-        ctx.fillStyle = "#fff"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center"; ctx.fillText("AMMO", ad.x, ad.y + 3);
+        ctx.moveTo(ad.x - 22, ad.y - 34); ctx.lineTo(ad.x - 10, ad.y - 10);
+        ctx.moveTo(ad.x + 22, ad.y - 34); ctx.lineTo(ad.x + 10, ad.y - 10); ctx.stroke();
+
+        if (ad.type === "armor") {
+          // Blue tactical armor crate
+          ctx.fillStyle = "#1e5f8a"; ctx.fillRect(ad.x - 14, ad.y - 10, 28, 20);
+          ctx.strokeStyle = "#7dd3fc"; ctx.lineWidth = 1.5; ctx.strokeRect(ad.x - 14, ad.y - 10, 28, 20);
+          ctx.fillStyle = "#e0f2fe"; ctx.font = "bold 8px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("ARMOR", ad.x, ad.y + 3);
+        } else {
+          // Brown wooden ammo crate
+          ctx.fillStyle = "#8a6a3a"; ctx.fillRect(ad.x - 12, ad.y - 10, 24, 20);
+          ctx.strokeStyle = "#4a3a1a"; ctx.lineWidth = 1; ctx.strokeRect(ad.x - 12, ad.y - 10, 24, 20);
+          ctx.fillStyle = "#fff"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("AMMO", ad.x, ad.y + 3);
+        }
       }
 
       if (state.heli) drawHeli(state.heli);
@@ -1268,8 +1371,19 @@
       }
 
       for (const e of state.explosions) {
-        ctx.globalAlpha = Math.max(0, e.life / 0.4); ctx.fillStyle = e.color || "#ff8800";
-        ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+        if (e.isBlastRing) {
+          const alpha = Math.max(0, e.life / 0.45);
+          ctx.save();
+          ctx.strokeStyle = `rgba(255, 110, 20, ${alpha * 0.9})`;
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = `rgba(255, 90, 0, ${alpha * 0.25})`;
+          ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.globalAlpha = Math.max(0, e.life / 0.4); ctx.fillStyle = e.color || "#ff8800";
+          ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+        }
       }
       for (const p of state.particles) {
         ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); ctx.globalAlpha = 1;
@@ -1279,10 +1393,9 @@
     function updateHUD() {
       document.getElementById("score-display").textContent = state.score;
       document.getElementById("base-hp-display").textContent = state.baseHp;
+      document.getElementById("player-hp-display").textContent = Math.ceil(state.playerHp);
+      document.getElementById("armor-display").textContent = Math.ceil(state.armor);
       document.getElementById("ammo-display").textContent = state.ammo;
-      if (state.phase === "boss") {
-        document.getElementById("player-hp-display").textContent = Math.ceil(state.playerHp);
-      }
       const t = Math.ceil(state.timeLeft);
       const m = Math.floor(t / 60);
       const s = t % 60;
@@ -1301,21 +1414,17 @@
     }
 
     // ============== UI BUTTONS ==============
-    // Title screen → Introduction
     document.getElementById("title-start-btn").addEventListener("click", () => {
       document.getElementById("title-screen").style.display = "none";
       document.getElementById("intro-screen").style.display = "flex";
-      // Play both intro voiceover + intro music together
       playSound(AUDIO.introVoice);
       playSound(AUDIO.introMusic);
     });
 
-    // Introduction → actual game
     document.getElementById("intro-start-btn").addEventListener("click", () => {
       startGame();
     });
 
-    // Restart
     document.getElementById("restart-btn").addEventListener("click", () => {
       document.getElementById("end-screen").style.display = "none";
       startGame();
@@ -1327,3 +1436,4 @@
   </script>
 </body>
 </html>
+Приказује се waleads_revenge_updated.html.
