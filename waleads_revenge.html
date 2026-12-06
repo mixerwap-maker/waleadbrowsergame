@@ -556,7 +556,7 @@
       state.airdropCooldown -= dt;
       if (state.airdropCooldown <= 0 && state.planes.length === 0) {
         spawnPlane();
-        state.airdropCooldown = rand(3, 14);
+        state.airdropCooldown = rand(13, 24);
       }
 
       // Planes
@@ -799,7 +799,7 @@
       document.getElementById("phase-label").textContent = "PHASE 2 — WALEAD99 & MAGS";
       document.getElementById("player-hp-display").textContent = "100";
       showTranslation("Alexmercer & Gamergejgo fled! You're on your own!");
-      state.mags = { x: W * 0.3, y: 175, vx: 6.5, hp: MAGS_HP, fireTimer: 1.5, hand: 0, flash: 0 };
+      state.mags = { x: W * 0.3, y: 175, vx: 5.9, hp: MAGS_HP, fireTimer: 1.5, hand: 0, flash: 0 };
       state.enemyBullets = [];
       showBig("Hope you saved that ammunition, you will need it now!", 4.5);
       clearTimeout(window._bigT2);
